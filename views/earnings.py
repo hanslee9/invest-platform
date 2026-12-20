@@ -116,6 +116,9 @@ def income(b):
         return pd.Series(index=inc.columns, dtype=float)
     df = pd.DataFrame({"매출": row("Total Revenue", "Operating Revenue"),
                        "매출총이익": row("Gross Profit"), "GAAP EPS": row("Diluted EPS")})
+    cost = row("Cost Of Revenue", "Reconciled Cost Of Revenue")
+    cost.index = df.index
+    df["매출총이익"] = df["매출총이익"].fillna(df["매출"] - cost)   # 매출총이익이 비어 있으면 매출 − 매출원가
     df.index = pd.to_datetime(df.index)
     df["매출총이익률"] = df["매출총이익"] / df["매출"] * 100
     return df.dropna(subset=["매출"]).sort_index()
