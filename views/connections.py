@@ -34,10 +34,13 @@ def _run(name):
         p = kis.price("005930")
         op = kis.invest_opinion("005930", (date.today() - timedelta(days=90)).strftime("%Y%m%d"),
                                 date.today().strftime("%Y%m%d"))
-        fin = kis.income_statement("005930")
-        last = fin[0] if fin else {}
-        return (f"삼성전자 현재가 {int(float(p.get('stck_prpr', 0))):,}원 · 최근 90일 투자의견 {len(op)}건 · "
-                f"손익 {len(fin)}개 시점(최근 {last.get('stac_yymm', '-')}, 누적 매출 {last.get('sale_account', '-')})")
+        try:
+            fin = kis.income_statement("005930")
+            last = fin[0] if fin else {}
+            f_txt = f"손익 {len(fin)}개 시점(최근 {last.get('stac_yymm', '-')}, 누적 매출 {last.get('sale_account', '-')})"
+        except Exception as e:
+            f_txt = f"손익 조회 실패: {scrub(e)[:60]}"
+        return f"삼성전자 현재가 {int(float(p.get('stck_prpr', 0))):,}원 · 최근 90일 투자의견 {len(op)}건 · {f_txt}"
     if name == "OpenDART":
         from sources import dart
         corp = dart.corp_code("005930")

@@ -47,7 +47,7 @@ def get(path, tr_id, params):
         raise KisError("조회용이 아닌 주소는 쓰지 않습니다")
     headers = {"content-type": "application/json; charset=utf-8", "authorization": f"Bearer {_token()}",
                "appkey": secret("KIS_APP_KEY"), "appsecret": secret("KIS_APP_SECRET"),
-               "tr_id": tr_id, "custtype": "P"}
+               "tr_id": tr_id, "custtype": "P", "tr_cont": ""}
     r = requests.get(BASE + path, headers=headers, params=params, timeout=10)
     try:
         body = r.json()
@@ -87,7 +87,17 @@ def investor(code):
 
 def income_statement(code):
     """분기 손익계산서. 원자료는 해마다 1월부터의 누적 합계(결산년월 stac_yymm)."""
-    b = get(_ALLOWED_FIN + "income-statement", "FHKST66430200",
-            {"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": code})
+    tries = [{"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": code},
+             {"FID_DIV_CLS_CODE": "1", "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code}]
+    err = None
+    for params in tries:
+        try:
+            b = get(_ALLOWED_FIN + "income-statement", "FHKST66430200", params)
+            break
+        except KisError as e:
+            err = e
+            time.sleep(0.3)
+    else:
+        raise err
     out = b.get("output", [])
     return out if isinstance(out, list) else [out]
