@@ -5,7 +5,7 @@
 | 번호 | 카테고리 | 상태 |
 |---|---|---|
 | 1 | 거시지표 (미국·한국 성장·물가·고용·소비·교역) | 사용 가능 |
-| 2 | 금리·채권 | 준비 중 |
+| 2 | 금리·채권 (기준금리·국채·수익률 곡선·금리차·신용 스프레드) | 사용 가능 |
 | 3 | 경제 캘린더 | 준비 중 |
 | 4 | 실적·컨센서스 | 준비 중 |
 | 5 | 밸류에이션 | 준비 중 |
@@ -23,6 +23,9 @@ core/http.py              접속 (requests 실패 시 curl로 재시도)
 core/ui.py                수치 카드, 차트, 메모 등 공통 화면 조각
 sources/fred.py           FRED
 sources/oecd.py           OECD (한국 CPI)
+sources/ecos.py           한국은행 ECOS (ECOS_API_KEY 있을 때만)
+views/rates.py            2번 금리·채권 화면
+config/rates_series.py    금리 시리즈 코드
 ```
 
 ## 자료 출처
@@ -34,6 +37,7 @@ sources/oecd.py           OECD (한국 CPI)
 ```
 FRED_API_KEY = "FRED 키"      # 없어도 됨. 있으면 FRED 공식 API 사용
 APP_PASSWORD = "비밀번호"      # 넣으면 접속 시 비밀번호를 물음
+ECOS_API_KEY = "ECOS 키"      # 선택. 로컬 실행 시 한국 국고채 일별 곡선. 클라우드에서는 대부분 막힘
 ```
 
 ## 실행

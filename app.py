@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-from views import macro
+from views import macro, rates
 from views.placeholder import make
 
 st.set_page_config(page_title="투자 정보 플랫폼", page_icon="📊", layout="wide")
@@ -38,8 +38,7 @@ check_password()
 # (번호, 이름, 아이콘, 화면 함수 또는 준비 중 계획)
 CATEGORIES = [
     ("1", "거시지표", "🌐", macro.render),
-    ("2", "금리·채권", "📈", ["미·한 기준금리와 국채 금리 카드", "수익률 곡선(오늘·1개월 전·1년 전)",
-                             "장단기 금리차, 한미 금리차, 신용 스프레드", "역전·급변 자동 메모"]),
+    ("2", "금리·채권", "📈", rates.render),
     ("3", "경제 캘린더", "🗓️", ["FOMC·금통위 일정", "미국 CPI·고용, 한국 물가·고용 발표일", "이번 주와 다음 주 중심"]),
     ("4", "실적·컨센서스", "🧾", ["관심 종목 실적 발표일", "예상치 대비 실적", "추정치 변화"]),
     ("5", "밸류에이션", "⚖️", ["S&P500·코스피 PER·PBR", "장기 평균 대비 위치", "주식 기대수익률과 금리 비교"]),
