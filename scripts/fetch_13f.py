@@ -17,6 +17,7 @@ def main():
     if not os.environ.get("SEC_USER_AGENT"):
         print("SEC_USER_AGENT가 비어 있습니다. 저장소 Settings → Secrets and variables → Actions에 넣어 주세요.")
         return 1
+    print("연락처 값 모양:", sec.ua_shape())
     os.makedirs(OUT, exist_ok=True)
     ok, fail = 0, 0
     for cik, ko, _ in INSTITUTIONS:

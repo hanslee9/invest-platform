@@ -22,7 +22,15 @@ class SecError(RuntimeError):
 
 
 def _ua():
-    return os.environ.get("SEC_USER_AGENT") or secret("SEC_USER_AGENT") or "invest-platform personal-dashboard research"
+    v = os.environ.get("SEC_USER_AGENT") or secret("SEC_USER_AGENT") or "invest-platform personal-dashboard research"
+    return v.strip().strip('"').strip("'").strip()          # 값에 따옴표가 같이 들어간 경우 제거
+
+
+def ua_shape():
+    """연락처 값은 내보내지 않고 모양만: 길이, @ 포함 여부, 따옴표 여부."""
+    raw = os.environ.get("SEC_USER_AGENT") or secret("SEC_USER_AGENT") or ""
+    return {"length": len(raw), "has_at": "@" in raw, "quoted": raw.strip()[:1] in "\"'" and bool(raw.strip()),
+            "words": len(_ua().split())}
 
 
 def _get(url, timeout=20):
