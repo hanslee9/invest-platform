@@ -81,3 +81,7 @@ ECOS_API_KEY = "ECOS 키"      # 선택. 로컬 실행 시 한국 국고채 일�
 - 해외·국내 언론 RSS(config/news_feeds.py), Yahoo 종목 뉴스(yfinance), 한국투자증권 뉴스 제목(조회용 API), Google 뉴스 RSS.
 - 제목·출처·시각·링크만 보여 주고 기사 본문은 가져오지 않음. 15분마다 새로 받음.
 - 안 되는 출처는 화면 맨 아래 진단 표에 이유가 나옴. 주소는 config/news_feeds.py에서 바꿈.
+
+## 8. 관심종목 (views/watch.py)
+- 가격·기간별 등락(Yahoo 일별 종가, 국내 현재가는 한투), 등락 지도, 지수 대비 수익률 비교(config/benchmarks.py).
+- 종목 하나를 고르면 4~7번 탭의 핵심 수치(실적 일정, PER, 애널리스트, 기관·외국인 보유, 최근 뉴스)를 한 화면에.

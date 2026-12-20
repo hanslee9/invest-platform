@@ -73,3 +73,14 @@ def holders(symbol: str) -> dict:
     if isinstance(ih, pd.DataFrame):
         out["top"] = ih
     return out
+
+
+def price_history(symbol: str, period: str = "2y") -> pd.DataFrame:
+    """일별 종가·거래량(Yahoo). 배당·분할 반영 가격(auto_adjust). index는 날짜(시간대 없음)."""
+    import yfinance as yf
+    h = yf.Ticker(symbol).history(period=period, auto_adjust=True)
+    if h is None or h.empty:
+        return pd.DataFrame(columns=["Close", "Volume"])
+    h = h[["Close", "Volume"]].dropna(subset=["Close"])
+    h.index = pd.to_datetime(h.index).tz_localize(None).normalize()
+    return h
