@@ -4,6 +4,8 @@
 """
 import streamlit as st
 
+APP_VERSION = "2026-12-20.4b"   # 배포 때 바꾸면 클라우드가 모든 화면 코드를 새로 읽음
+
 from views import calendar, earnings, macro, rates
 from views.placeholder import make
 
