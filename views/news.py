@@ -379,6 +379,6 @@ def render():
         show_table(diag)
         if serrs:
             st.caption("관심 종목: " + " · ".join(f"{E.name_of(s)}({'; '.join(e)})" for s, e in serrs.items()))
-    st.caption("출처: CNBC, MarketWatch·WSJ(Dow Jones), Yahoo Finance, BBC, 미국 연준, 연합뉴스, 한국경제, 매일경제, "
+    st.caption("출처: CNBC, MarketWatch·WSJ(Dow Jones), Yahoo(yfinance), BBC, 미국 연준, 연합뉴스, 한국경제, 매일경제, "
                "Google 뉴스 RSS, 한국투자증권 Open API(뉴스 제목), yfinance. 제목·시각·링크만 보여 주며 기사 저작권은 각 언론사에 있습니다. "
                "RSS는 언론사가 올린 뒤 몇 분에서 수십 분 늦게 들어올 수 있습니다.")

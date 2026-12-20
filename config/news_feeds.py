@@ -18,7 +18,6 @@ FEEDS = [
     ("해외", "CNBC 시장", _CNBC + "15839069"),
     ("해외", "MarketWatch 주요 뉴스", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
     ("해외", "WSJ 시장", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"),
-    ("해외", "Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
     ("해외", "BBC 경제", "https://feeds.bbci.co.uk/news/business/rss.xml"),
     ("해외", "미국 연준 보도자료", "https://www.federalreserve.gov/feeds/press_all.xml"),
     ("해외", "Google 뉴스(영문 경제)", gnews("stock market OR economy OR Fed", "en")),
