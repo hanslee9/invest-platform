@@ -155,9 +155,9 @@ def yahoo_matrix(yh, symbols):
             chg = _num(r.get("pctChange"))
             if chg is None:
                 continue
-            chg *= 100
+            chg = round(chg * 100, 1) + 0.0          # -0.0 방지
             rows.append({"종목": E.name_of(s), "기관": str(r["Holder"]).replace(", Inc", "").replace(" Inc.", "")[:28],
-                         "글자": f"{chg:+.1f}%", "변화": max(min(chg, 20), -20),
+                         "글자": f"{chg:+.1f}%" if chg else "0.0%", "변화": max(min(chg, 20), -20),
                          "구분": "늘림" if chg > 0.5 else "줄임" if chg < -0.5 else "유지",
                          "주식 수": shares_txt(_num(r.get("Shares"))), "지난 분기 주식 수": "-",
                          "평가액": usd(_num(r.get("Value"))),
