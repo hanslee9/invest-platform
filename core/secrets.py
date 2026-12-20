@@ -15,7 +15,7 @@ def has(*names):
 
 
 NAMES = ["FRED_API_KEY", "ECOS_API_KEY", "KIS_APP_KEY", "KIS_APP_SECRET", "DART_API_KEY",
-         "KOSIS_API_KEY", "KRX_API_KEY", "APP_PASSWORD"]
+         "KOSIS_API_KEY", "KRX_API_KEY", "APP_PASSWORD", "SEC_USER_AGENT"]
 
 
 def scrub(text):

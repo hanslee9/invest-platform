@@ -56,3 +56,20 @@ def quote_info(symbol: str) -> dict:
     if out["currentPrice"] is None:
         out["currentPrice"] = out["regularMarketPrice"] or out["previousClose"]
     return out
+
+
+def holders(symbol: str) -> dict:
+    """기관 보유 요약(Yahoo): {"inst_pct", "inst_count", "insider_pct", "top": DataFrame}."""
+    import yfinance as yf
+    t = yf.Ticker(symbol)
+    out = {"inst_pct": None, "inst_count": None, "insider_pct": None, "top": pd.DataFrame()}
+    mh = t.major_holders
+    if isinstance(mh, pd.DataFrame) and not mh.empty:
+        col = mh.columns[0]
+        get = lambda k: _num(mh.loc[k, col]) if k in mh.index else None
+        out["inst_pct"], out["inst_count"], out["insider_pct"] = (get("institutionsPercentHeld"),
+                                                                  get("institutionsCount"), get("insidersPercentHeld"))
+    ih = t.institutional_holders
+    if isinstance(ih, pd.DataFrame):
+        out["top"] = ih
+    return out

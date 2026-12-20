@@ -9,7 +9,7 @@
 | 3 | 경제 캘린더 (FOMC·금통위, 미국·한국 주요 지표 발표일, 한국시간) | 사용 가능 |
 | 4 | 실적·컨센서스 (관심 종목 실적 발표일·예상치·서프라이즈·예상치 변화) | 사용 가능 |
 | 5 | 밸류에이션 (시가총액/GDP·토빈 Q 장기 위치, 이익수익률 vs 금리, 관심 종목 PER·PBR) | 사용 가능 |
-| 6 | 기관 보유(13F·DART) | 준비 중 |
+| 6 | 기관 보유 (대표 기관 13F 분기 변화, 관심 종목 기관 보유, 국내 외국인·기관 수급) | 사용 가능 (DART 대량보유는 해외 서버 차단으로 보류) |
 | 7 | 헤드라인 뉴스 | 준비 중 |
 | 8 | 관심종목 | 준비 중 |
 
@@ -30,6 +30,9 @@ views/calendar.py         3번 경제 캘린더 화면
 config/calendar_events.py 일정표 (매년 새 일정을 여기에 넣음, 확인 출처 기록)
 views/earnings.py         4번 실적·컨센서스 화면
 views/valuation.py        5번 밸류에이션 화면
+views/holdings.py         6번 기관 보유 화면
+sources/sec.py            SEC EDGAR 13F
+config/institutions.py    6번 대표 기관 목록(CIK)과 종목 CUSIP
 config/watchlist.py       관심 종목 기본값 (화면에서도 바꿀 수 있음)
 sources/kis.py            한국투자증권 Open API (조회 전용)
 sources/dart.py           OpenDART
@@ -62,6 +65,7 @@ KIS_APP_SECRET = "한국투자증권 앱시크릿"
 DART_API_KEY = "OpenDART 인증키"         # 국내 종목 분기 실적·공시
 KOSIS_API_KEY = "KOSIS 인증키"
 KRX_API_KEY = "KRX Open API 인증키"
+SEC_USER_AGENT = "이름 연락처"   # 선택: SEC가 13F 요청을 거절할 때만
 FRED_API_KEY = "FRED 키"      # 없어도 됨. 있으면 FRED 공식 API 사용
 APP_PASSWORD = "비밀번호"      # 넣으면 접속 시 비밀번호를 물음
 ECOS_API_KEY = "ECOS 키"      # 선택. 로컬 실행 시 한국 국고채 일별 곡선. 클라우드에서는 대부분 막힘

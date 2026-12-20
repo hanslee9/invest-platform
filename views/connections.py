@@ -16,10 +16,15 @@ CHECKS = [
     ("OpenDART", ["DART_API_KEY"], "국내 종목 분기 실적·공시 (4번)"),
     ("KOSIS", ["KOSIS_API_KEY"], "국내 통계 (1·3번 보완 예정)"),
     ("KRX", ["KRX_API_KEY"], "국내 종목 일별 시세·시가총액 (5·8번 예정)"),
+    ("SEC EDGAR(13F)", [], "미국 기관 보유 13F (6번) — 키 불필요, SEC_USER_AGENT는 선택"),
 ]
 
 
 def _run(name):
+    if name == "SEC EDGAR(13F)":
+        from sources import sec
+        nm, fl = sec.filings_13f(1067983, 1)
+        return f"{nm} 최신 13F: {fl[0]['period']} 분기, {fl[0]['filed']} 제출" if fl else f"{nm}: 13F 없음"
     """(결과, 확인한 내용)"""
     if name == "FRED":
         from sources.fred import fred_series
@@ -73,7 +78,7 @@ def render():
     for name, keys, use in CHECKS:
         have = [k for k in keys if secret(k)]
         rows.append({"자료원": name, "Secrets 이름": ", ".join(keys),
-                     "키": "있음" if len(have) == len(keys) else ("일부만 있음" if have else "없음"), "쓰는 곳": use})
+                     "키": "필요 없음" if not keys else "있음" if len(have) == len(keys) else ("일부만 있음" if have else "없음"), "쓰는 곳": use})
     show_table(pd.DataFrame(rows))
 
     if st.button("지금 연결 확인하기", type="primary"):
