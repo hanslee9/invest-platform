@@ -1,4 +1,6 @@
 """1번 거시지표: 성장·물가·고용·소비·교역 (미국·한국)."""
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import pandas as pd
@@ -39,17 +41,27 @@ def transform(ind, s: pd.Series) -> pd.Series:
     return s.dropna().rename(ind["name"])
 
 
+@st.cache_data(ttl=60 * 60 * 6, show_spinner=False)
 def load(years: int):
-    """모든 지표를 불러와 {id: Series}, [실패 목록] 반환. 변환용으로 2년 더 받음."""
+    """모든 지표를 동시에 불러와 ({id: Series}, {지표명: 오류}) 반환. 변환용으로 2년 더 받음."""
     start = (date.today() - timedelta(days=365 * (years + 2))).isoformat()
-    data, failed = {}, []
-    for ind in INDICATORS:
+
+    def one(ind):
+        t0 = time.time()
         try:
-            data[ind["id"]] = transform(ind, _raw(ind, start))
-        except Exception:
-            data[ind["id"]] = pd.Series(dtype=float, name=ind["name"], index=pd.DatetimeIndex([]))
-            failed.append(f'{ind["country"]} {ind["name"]}')
-    return data, failed
+            return ind, transform(ind, _raw(ind, start)), None, time.time() - t0
+        except Exception as e:
+            return ind, pd.Series(dtype=float, name=ind["name"], index=pd.DatetimeIndex([])), \
+                f"{type(e).__name__}: {str(e)[:120]}", time.time() - t0
+
+    data, errors, timing = {}, {}, {}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for ind, s, err, sec in ex.map(one, INDICATORS):
+            data[ind["id"]] = s
+            timing[ind["id"]] = round(sec, 1)
+            if err:
+                errors[f'{ind["country"]} {ind["name"]}'] = err
+    return data, errors, timing
 
 
 def last_two(s):
@@ -175,7 +187,7 @@ def render():
         period = st.selectbox("차트 기간", list(PERIODS), index=1, key="macro_period")
     years = PERIODS[period]
     with st.spinner("거시지표를 불러오는 중..."):
-        d, failed = load(years)
+        d, failed, timing = load(years)
     start = pd.Timestamp(date.today() - timedelta(days=365 * years))
 
     st.markdown("##### 미국")
@@ -242,4 +254,9 @@ def render():
 
     if failed:
         st.warning("불러오지 못한 지표: " + ", ".join(failed))
+    with st.expander("진단 (자료별 소요 시간·오류)"):
+        st.dataframe(pd.DataFrame([
+            {"지표": f'{i["country"]} {i["name"]}', "초": timing.get(i["id"]),
+             "건수": len(d[i["id"]]), "오류": failed.get(f'{i["country"]} {i["name"]}', "")}
+            for i in INDICATORS]), hide_index=True, width="stretch")
     st.caption("출처: FRED(미국 지표, 한국 GDP·실업률·수출) · OECD(한국 CPI) · 자료는 6시간 동안 저장해 두고 씁니다")

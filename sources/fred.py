@@ -2,7 +2,7 @@
 import io
 import json
 import pandas as pd
-import streamlit as st
+import streamlit as st  # noqa: F401 (FRED 키 읽기용)
 from core.http import http_get
 
 
@@ -13,7 +13,6 @@ def _key():
         return None
 
 
-@st.cache_data(ttl=60 * 60 * 6, show_spinner=False)
 def fred_series(code: str, start: str) -> pd.Series:
     key = _key()
     if key:
