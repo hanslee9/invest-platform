@@ -13,6 +13,9 @@ _ALLOWED = "/uapi/domestic-stock/v1/quotations/"      # 조회용 주소만 허�
 _ALLOWED_FIN = "/uapi/domestic-stock/v1/finance/"      # 조회용 재무 자료
 _TOKEN = {"value": None, "exp": 0.0}
 _LOCK = threading.Lock()
+_RATE = threading.Lock()
+_LAST = {"t": 0.0}
+_GAP = 0.3          # 호출 사이 최소 간격(초). 신규 계정은 초당 호출 수가 적게 제한됨
 
 
 class KisError(RuntimeError):
@@ -48,14 +51,25 @@ def get(path, tr_id, params):
     headers = {"content-type": "application/json; charset=utf-8", "authorization": f"Bearer {_token()}",
                "appkey": secret("KIS_APP_KEY"), "appsecret": secret("KIS_APP_SECRET"),
                "tr_id": tr_id, "custtype": "P", "tr_cont": ""}
-    r = requests.get(BASE + path, headers=headers, params=params, timeout=10)
-    try:
-        body = r.json()
-    except ValueError:
-        raise KisError(f"응답을 읽지 못함 (HTTP {r.status_code})")
-    if str(body.get("rt_cd")) != "0":
-        raise KisError(f"{body.get('msg_cd', '')} {body.get('msg1', '')}".strip() or f"HTTP {r.status_code}")
-    return body
+    for attempt in range(3):
+        with _RATE:                                   # 동시에 여러 요청이 몰리지 않게 한 줄로 세움
+            wait = _LAST["t"] + _GAP - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            r = requests.get(BASE + path, headers=headers, params=params, timeout=10)
+            _LAST["t"] = time.time()
+        try:
+            body = r.json()
+        except ValueError:
+            raise KisError(f"응답을 읽지 못함 (HTTP {r.status_code})")
+        if str(body.get("rt_cd")) == "0":
+            return body
+        msg = f"{body.get('msg_cd', '')} {body.get('msg1', '')}".strip() or f"HTTP {r.status_code}"
+        if "EGW00201" in msg or "초당" in msg:        # 초당 호출 한도 초과 → 잠시 쉬고 다시
+            time.sleep(1.0 + attempt)
+            continue
+        raise KisError(msg)
+    raise KisError(msg)
 
 
 def price(code):

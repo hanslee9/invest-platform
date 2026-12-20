@@ -478,7 +478,8 @@ def analysts(data, pick):
                          "목표가 범위": f"{fmt_price(ks['최저'], s)} ~ {fmt_price(ks['최고'], s)}" if ks["최저"] else "-",
                          "90일 상향/하향": "-"})
             continue
-        rows.append({"종목": name_of(s), "출처": "Yahoo",
+        kerr = [e for e in kr_data(s).get("errors", []) if e.startswith("한투 opinions")] if kr_code(s) else []
+        rows.append({"종목": name_of(s), "출처": "Yahoo (한투 받지 못함, 5분 뒤 다시 시도)" if kerr else "Yahoo",
                      "의견 수": "-" if not r else f"{r['합계']}명",
                      "매수(강력매수 포함)": "-" if not r or not r["합계"] else f"{(r['강력매수'] + r['매수']) / r['합계'] * 100:.0f}%",
                      "보유": "-" if not r or not r["합계"] else f"{r['보유'] / r['합계'] * 100:.0f}%",
@@ -592,8 +593,8 @@ def kr_data(sym):
                         ("opinions", lambda: kis.invest_opinion(code, (today - timedelta(days=180)).strftime("%Y%m%d"),
                                                                 today.strftime("%Y%m%d"))),
                         ("estimate", lambda: kis.estimate_perform(code)),
-                        ("investor", lambda: kis.investor(code)),
-                        ("fin", lambda: kis.income_statement(code))]:
+                        ("investor", lambda: kis.investor(code))]:
+                        # 재무(손익) 조회는 현재 한투가 '호출 전처리 오류'로 거절해 부르지 않음(연결 점검 화면에서만 확인)
             try:
                 out[key] = fn()
             except Exception as e:
@@ -604,7 +605,9 @@ def kr_data(sym):
         except Exception as e:
             errs.append(f"DART: {scrub(e)[:100]}")
     out["errors"] = errs
-    _KR[sym] = (time.time(), out, _TTL if len(out) > 1 else 300)   # 실패만 있으면 5분 뒤 다시 시도
+    # 한투 항목이 하나라도 실패했으면 5분만 저장하고 다시 받음 (일부만 받은 채 6시간 굳는 것 방지)
+    kis_failed = any(e.startswith("한투") for e in errs)
+    _KR[sym] = (time.time(), out, 300 if kis_failed or len(out) <= 1 else _TTL)
     return out
 
 
