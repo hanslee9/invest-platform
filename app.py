@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-20.kr1"
+APP_VERSION = "2026-12-20.val1"
 
 
 def _reload_changed_modules():
@@ -28,7 +28,7 @@ def _reload_changed_modules():
 
 _reload_changed_modules()
 
-from views import calendar, connections, earnings, macro, rates
+from views import calendar, connections, earnings, macro, rates, valuation
 from views.placeholder import make
 
 st.set_page_config(page_title="투자 정보 플랫폼", page_icon="📊", layout="wide")
@@ -70,7 +70,7 @@ CATEGORIES = [
     ("2", "금리·채권", "📈", rates.render),
     ("3", "경제 캘린더", "🗓️", calendar.render),
     ("4", "실적·컨센서스", "🧾", earnings.render),
-    ("5", "밸류에이션", "⚖️", ["S&P500·코스피 PER·PBR", "장기 평균 대비 위치", "주식 기대수익률과 금리 비교"]),
+    ("5", "밸류에이션", "⚖️", valuation.render),
     ("6", "기관 보유(13F·DART)", "🏦", ["주요 기관 미국 보유 종목 변화(13F)", "국내 대량보유 공시(DART)"]),
     ("7", "헤드라인 뉴스", "📰", ["국내·해외 경제 헤드라인", "출처별 묶음, 다소 늦은 실시간"]),
     ("8", "관심종목", "⭐", ["내 종목 가격·등락", "카테고리별 핵심 수치를 한 화면에"]),

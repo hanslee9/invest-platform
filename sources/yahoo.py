@@ -38,3 +38,21 @@ def earnings_bundle(symbol: str) -> dict:
         except Exception as e:
             out["errors"].append(f"{key}: {type(e).__name__}: {str(e)[:80]}")
     return out
+
+
+INFO_KEYS = ["currentPrice", "regularMarketPrice", "previousClose", "marketCap", "currency", "trailingPE", "forwardPE",
+             "priceToBook", "priceToSalesTrailing12Months", "enterpriseToEbitda", "returnOnEquity", "dividendRate",
+             "trailingEps", "forwardEps", "bookValue", "fiftyTwoWeekLow", "fiftyTwoWeekHigh", "longName", "shortName"]
+
+
+def quote_info(symbol: str) -> dict:
+    """밸류에이션에 쓰는 Yahoo 요약 정보(PER·PBR 등). 빠진 항목은 None."""
+    import yfinance as yf
+    info = yf.Ticker(symbol).info or {}
+    out = {k: info.get(k) for k in INFO_KEYS}
+    for k in INFO_KEYS:
+        if k not in ("currency", "longName", "shortName"):
+            out[k] = _num(out[k])
+    if out["currentPrice"] is None:
+        out["currentPrice"] = out["regularMarketPrice"] or out["previousClose"]
+    return out
