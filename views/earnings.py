@@ -774,7 +774,7 @@ def opinion_trend_chart(sym, b):
     df = pd.DataFrame(long)
     hover = alt.selection_point(on="pointerover", fields=["의견"], empty=False, clear="pointerout")
     ch = alt.Chart(df).mark_bar().encode(
-        y=alt.Y("시점:N", sort=[p for p, _ in POINTS], title=None),
+        y=alt.Y("시점:N", sort=[p for p, _ in POINTS], title=None, axis=alt.Axis(labelOverlap=False)),
         x=alt.X("수:Q", stack="normalize", title="비중", axis=alt.Axis(format="%")),
         color=alt.Color("의견:N", sort=OP_CLASSES, scale=alt.Scale(domain=OP_CLASSES, range=OP_COLORS),
                         legend=alt.Legend(orient="bottom", title=None)),
@@ -783,7 +783,7 @@ def opinion_trend_chart(sym, b):
         tooltip=["시점", "기준일", "의견", alt.Tooltip("수:Q", title="의견 수")],
     ).transform_calculate(의견순=f"indexof({OP_CLASSES}, datum.의견)").add_params(hover)
     st.caption(f"{name_of(sym)} 투자의견 구성 변화 (3개월 전 → 하루 전) · 막대에 마우스를 올리면 의견 수가 나옵니다")
-    st.altair_chart(ch.properties(height=190), width="stretch")
+    st.altair_chart(ch.properties(height=alt.Step(34)), width="stretch")
     tbl = pd.DataFrame([{"시점": r["시점"], "기준일": r["기준일"], "매수": r["매수"], "보유·중립": r["보유·중립"],
                          "매도": r["매도"], "매수 비율": "-" if _share(r) is None else f"{_share(r):.0f}%"}
                         for r in rows])
