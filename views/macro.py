@@ -19,7 +19,21 @@ BY_ID = {i["id"]: i for i in INDICATORS}
 # ─────────────────────────────────────────────
 # 자료 불러오기 + 가공
 # ─────────────────────────────────────────────
+_CACHE = {}          # (source, code, start) -> (저장 시각, Series). 성공한 것만 저장
+_TTL = 60 * 60 * 6
+
+
 def _raw(ind, start):
+    key = (ind["source"], str(ind["code"]), start)
+    hit = _CACHE.get(key)
+    if hit and time.time() - hit[0] < _TTL:
+        return hit[1]
+    s = _fetch(ind, start)
+    _CACHE[key] = (time.time(), s)
+    return s
+
+
+def _fetch(ind, start):
     if ind["source"] == "fred":
         return fred_series(ind["code"], start)
     if ind["source"] == "oecd":
@@ -41,7 +55,6 @@ def transform(ind, s: pd.Series) -> pd.Series:
     return s.dropna().rename(ind["name"])
 
 
-@st.cache_data(ttl=60 * 60 * 6, show_spinner=False)
 def load(years: int):
     """모든 지표를 동시에 불러와 ({id: Series}, {지표명: 오류}) 반환. 변환용으로 2년 더 받음."""
     start = (date.today() - timedelta(days=365 * (years + 2))).isoformat()
