@@ -127,6 +127,12 @@ def position(s):
             "start": s.index[0]}
 
 
+def top_txt(p, s, start_year):
+    if p["last"] >= s.max():
+        return f"{start_year}년 이후 가장 높음"
+    return f"{start_year}년 이후 상위 {max(100 - p['pct'], 1):.0f}%"
+
+
 def latest(s):
     if not isinstance(s, pd.Series) or s.dropna().empty:
         return None, None
@@ -206,14 +212,14 @@ def kpis(ratios, m, rows):
     if b:
         card(cols[0], "미국 시가총액/GDP", f"{b['last']:.0f}%",
              f"장기 평균 {b['mean']:.0f}%보다 {b['last'] - b['mean']:+.0f}%p",
-             f"{b['date'].year}년 {b['date'].quarter}분기 · {b['start'].year}년 이후 상위 {100 - b['pct']:.0f}%",
+             f"{b['date'].year}년 {b['date'].quarter}분기 · {top_txt(b, ratios['buffett'], b['start'].year)}",
              delta_num=b['last'] - b['mean'])
     else:
         card(cols[0], "미국 시가총액/GDP", "-")
     q = position(ratios["q"]) if "q" in ratios else None
     if q:
         card(cols[1], "미국 토빈 Q", f"{q['last']:.2f}", f"장기 평균 {q['mean']:.2f}",
-             f"1보다 크면 장부상 자산보다 비싸게 거래 · {q['start'].year}년 이후 상위 {100 - q['pct']:.0f}%")
+             f"1보다 크면 자산 대비 비싸게 거래 · {top_txt(q, ratios['q'], q['start'].year)}")
     else:
         card(cols[1], "미국 토빈 Q", "-")
     spy = m.get("SPY") or {}
@@ -246,15 +252,15 @@ def long_term(ratios):
                        "평균 + 1 표준편차": p["mean"] + p["std"], "평균 − 1 표준편차": p["mean"] - p["std"]})
     st.caption(f"{s.name} 분기별 추이 · 선에 마우스를 올리면 그 분기 값이 나옵니다")
     line_chart(df, s.name + (" (%)" if unit else ""), height=300)
-    d = (p["last"] - p["mean"]) / p["std"] if p["std"] else 0
     fmt = (lambda v: f"{v:.0f}%") if key == "buffett" else (lambda v: f"{v:.2f}")
-    txt = (f"**{p['date'].year}년 {p['date'].quarter}분기 {s.name} {fmt(p['last'])}**는 {p['start'].year}년 이후 평균 "
-           f"{fmt(p['mean'])}보다 표준편차 {d:+.1f}배 위치이고, 전체 {len(s.dropna())}개 분기 중 상위 {100 - p['pct']:.0f}%입니다. "
-           f"1990년 이후 평균({fmt(p['mean90'])})보다는 {(p['last'] / p['mean90'] - 1) * 100:.0f}% 높습니다."
-           if p["last"] >= p["mean90"] else
-           f"**{p['date'].year}년 {p['date'].quarter}분기 {s.name} {fmt(p['last'])}**는 {p['start'].year}년 이후 평균 "
-           f"{fmt(p['mean'])}보다 표준편차 {d:+.1f}배 위치이고, 1990년 이후 평균({fmt(p['mean90'])})보다 "
-           f"{(p['last'] / p['mean90'] - 1) * 100:+.0f}%입니다.")
+    d = (p["last"] - p["mean"]) / p["std"] if p["std"] else 0
+    n = len(s.dropna())
+    rank = ("기록 전체에서 가장 높은 수준" if p["last"] >= s.max() else
+            f"전체 {n}개 분기 중 상위 {max(100 - p['pct'], 1):.0f}%")
+    vs90 = (p["last"] / p["mean90"] - 1) * 100
+    txt = (f"**{p['date'].year}년 {p['date'].quarter}분기 {s.name}** 값은 {fmt(p['last'])}로, {p['start'].year}년 이후 평균 "
+           f"{fmt(p['mean'])}보다 표준편차 {d:+.1f}배 위치이고, {rank}입니다. "
+           f"1990년 이후 평균({fmt(p['mean90'])})과 비교하면 {abs(vs90):.0f}% {'높습니다' if vs90 >= 0 else '낮습니다'}.")
     st.markdown(red_neg(txt))
     if key == "buffett":
         st.caption("시가총액/GDP: 미국 비금융기업 주식 시가총액(연준 자금순환표 Z.1) ÷ 명목 GDP(BEA). "
@@ -368,7 +374,7 @@ def memo(ratios, m, rows):
     notes = []
     b = position(ratios["buffett"]) if "buffett" in ratios else None
     if b and b["pct"] >= 90:
-        notes.append(("warn", f"미국 시가총액/GDP {b['last']:.0f}%는 {b['start'].year}년 이후 기록 중 상위 {100 - b['pct']:.0f}%입니다."))
+        notes.append(("warn", f"미국 시가총액/GDP {b['last']:.0f}%는 {top_txt(b, ratios['buffett'], b['start'].year)}입니다."))
     for sym, label, rkey in MARKET_ETF:
         pe = (m.get(sym) or {}).get("trailingPE")
         r, _ = latest(m.get(rkey))
