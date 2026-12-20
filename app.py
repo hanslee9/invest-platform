@@ -21,7 +21,7 @@ def _reload_changed_modules():
             if not path or not os.path.exists(path):
                 continue
             mt = os.path.getmtime(path)
-            if name in seen and seen[name] != mt:
+            if seen.get(name) != mt:          # 처음 보거나 파일이 바뀌었으면 다시 읽음
                 importlib.reload(mod)
             seen[name] = mt
 
