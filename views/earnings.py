@@ -317,8 +317,8 @@ def compare_table(sym, b):
          "이번 분기 컨센서스": fmt_eps(eps_c_next, sym),
          "컨센서스 vs 가이던스": "-"},
     ]
-    st.caption(f"직전 분기: {month_range(last_q)} (분기말 {last_q:%Y-%m-%d})"
-               + (f" · 이번 분기 가이던스: {g_next['label']}" if g_next else ""))
+    st.caption((f"직전 분기: {month_range(last_q)} (분기말 {last_q:%Y-%m-%d})"
+                + (f" · 이번 분기 가이던스: {g_next['label']}" if g_next else "")).replace("~", "\\~"))
     show_table(pd.DataFrame(rows))
     notes = []
     for g in (g_last, g_next):
@@ -455,6 +455,12 @@ def analysts(data, pick):
                      "목표가 범위": f"{fmt_price(lo, s)} ~ {fmt_price(hi, s)}" if lo and hi else "-",
                      "90일 상향/하향": "-" if up is None else f"{up} / {dn}"})
     show_table(pd.DataFrame(rows))
+    odd = [name_of(s) for s, b in data.items()
+           if _num((b.get("targets") or {}).get("low")) and _num((b.get("targets") or {}).get("current"))
+           and _num(b["targets"]["low"]) > _num(b["targets"]["current"]) * 1.1]
+    if odd:
+        st.caption("⚠️ " + ", ".join(odd) + ": 목표가 최저치도 현재가보다 10% 넘게 높습니다. "
+                   "Yahoo의 목표주가가 오래됐거나 기준이 다를 수 있어 참고만 하세요(한국 종목에서 자주 보임).")
 
     b = data[pick]
     r, t = rec_counts(b), b.get("targets") or {}
