@@ -147,6 +147,24 @@ def est_eps(b, period):
     return _num(est.loc[period].get("avg"))
 
 
+def ttm_eps(info, b):
+    """최근 4개 분기 EPS 합 (Yahoo 분기 손익계산서). 없으면 순이익 합 ÷ 발행주식수."""
+    inc = (b or {}).get("income")
+    if not isinstance(inc, pd.DataFrame) or inc.empty:
+        return None
+    cols = sorted(inc.columns, reverse=True)[:4]
+    if len(cols) < 4:
+        return None
+    for row in ("Diluted EPS", "Basic EPS"):
+        if row in inc.index and inc.loc[row, cols].notna().all():
+            return float(inc.loc[row, cols].sum())
+    sh = info.get("sharesOutstanding")
+    for row in ("Net Income Common Stockholders", "Net Income"):
+        if sh and row in inc.index and inc.loc[row, cols].notna().all():
+            return float(inc.loc[row, cols].sum()) / sh
+    return None
+
+
 def stock_row(sym, info, b):
     """종목 하나의 밸류에이션 수치."""
     kr = E.is_krw(sym)
@@ -154,10 +172,13 @@ def stock_row(sym, info, b):
     price = _num(kp.get("stck_prpr")) if kp.get("stck_prpr") else info.get("currentPrice")
     per_t = info.get("trailingPE")
     pbr = info.get("priceToBook")
-    src = "Yahoo"
-    if kp and _num(kp.get("per")):
-        per_t, src = _num(kp.get("per")), "한투(PER·PBR)·Yahoo"
-        pbr = _num(kp.get("pbr")) or pbr
+    per_fy, src = None, "Yahoo"
+    if kr:
+        eps4 = ttm_eps(info, b)
+        per_t = price / eps4 if price and eps4 and eps4 > 0 else None      # 최근 4개 분기 이익 기준
+        if kp and _num(kp.get("per")):
+            per_fy, src = _num(kp.get("per")), "한투(PBR·직전 결산 PER)·Yahoo"
+            pbr = _num(kp.get("pbr")) or pbr
     e0, e1 = est_eps(b, "0y"), est_eps(b, "+1y")
     per0 = price / e0 if price and e0 and e0 > 0 else None
     per1 = price / e1 if price and e1 and e1 > 0 else None
@@ -180,7 +201,7 @@ def stock_row(sym, info, b):
     div = info.get("trailingAnnualDividendRate")      # 최근 12개월 실제 지급액 (예정 배당보다 덜 흔들림)
     dy = div / price * 100 if div and price else None
     roe = info.get("returnOnEquity")
-    return {"sym": sym, "price": price, "mcap": mcap, "per_t": per_t, "per0": per0, "per1": per1,
+    return {"sym": sym, "price": price, "mcap": mcap, "per_t": per_t, "per_fy": per_fy, "per0": per0, "per1": per1,
             "growth": growth, "peg": peg, "pbr": pbr, "psr": info.get("priceToSalesTrailing12Months"),
             "ev_ebitda": info.get("enterpriseToEbitda"), "roe": roe * 100 if roe is not None else None,
             "dy": dy, "tgt": tgt, "per_tgt": per_tgt, "lo": lo, "hi": hi, "pos52": pos52, "src": src,
@@ -304,7 +325,7 @@ def stock_table(rows):
     show_table(tbl)
     st.caption("올해·내년 예상 PER = 현재가 ÷ 애널리스트 EPS 예상 평균(Yahoo). PEG = 내년 예상 PER ÷ 내년 EPS 증가율(%) · "
                "1보다 낮으면 성장 대비 싸다고 봅니다. 국내 종목의 PER·PBR·시가총액은 한국투자증권 시세 조회 값. "
-               "국내 종목의 PER(최근 12개월)은 한투가 직전 결산 연도 EPS로 계산한 값이라, 이익이 급변하는 해에는 예상 PER과 크게 다를 수 있습니다. "
+               "국내 종목의 PER(최근 12개월)은 Yahoo 분기 손익계산서의 최근 4개 분기 이익으로 계산했고, 한투가 주는 직전 결산 연도 기준 PER은 아래 ⑤에 따로 보여 줍니다. "
                "배당수익률은 최근 12개월 실제 배당 ÷ 현재가(Yahoo). EPS가 마이너스면 PER은 비워 둡니다.")
 
 
@@ -334,7 +355,7 @@ def value_map(rows):
 
 def per_ladder(r):
     sym = r["sym"]
-    items = [("최근 12개월 실적 기준", r["per_t"]), ("올해 예상 EPS 기준", r["per0"]), ("내년 예상 EPS 기준", r["per1"]),
+    items = [("직전 결산 연도 기준(한투)", r.get("per_fy")), ("최근 12개월 실적 기준", r["per_t"]), ("올해 예상 EPS 기준", r["per0"]), ("내년 예상 EPS 기준", r["per1"]),
              ("목표가 ÷ 내년 예상 EPS", r["per_tgt"])]
     df = pd.DataFrame([{"기준": k, "PER": v} for k, v in items if v])
     if df.empty:

@@ -42,7 +42,7 @@ def earnings_bundle(symbol: str) -> dict:
 
 INFO_KEYS = ["currentPrice", "regularMarketPrice", "previousClose", "marketCap", "currency", "trailingPE", "forwardPE",
              "priceToBook", "priceToSalesTrailing12Months", "enterpriseToEbitda", "returnOnEquity", "dividendRate", "trailingAnnualDividendRate",
-             "trailingEps", "forwardEps", "bookValue", "fiftyTwoWeekLow", "fiftyTwoWeekHigh", "longName", "shortName"]
+             "trailingEps", "forwardEps", "bookValue", "fiftyTwoWeekLow", "fiftyTwoWeekHigh", "sharesOutstanding", "longName", "shortName"]
 
 
 def quote_info(symbol: str) -> dict:
