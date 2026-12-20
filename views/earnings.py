@@ -495,19 +495,29 @@ def analysts(data, pick):
         st.caption("⚠️ " + ", ".join(odd) + ": 목표가 최저치도 현재가보다 10% 넘게 높습니다. "
                    "Yahoo의 목표주가가 오래됐거나 기준이 다를 수 있어 참고만 하세요(한국 종목에서 자주 보임).")
 
+    st.markdown("**한눈에 보기: 관심 종목 매수 의견 비율 변화**")
+    opinion_heatmap(data)
+
+    syms = list(data)
+    if st.session_state.get("op_pick") not in syms or st.session_state.get("_op_src") != pick:
+        st.session_state["op_pick"] = pick          # 위에서 고른 종목이 바뀌면 따라감
+    st.session_state["_op_src"] = pick
+    pick = st.segmented_control("의견을 자세히 볼 종목", syms, format_func=name_of, key="op_pick") or pick
     b = data[pick]
     ks, kt = kis_opinion_summary(pick) if kr_code(pick) else (None, None)
+    from core.ui import red_neg
     if ks:
-        from core.ui import red_neg
         txt = (f"**{name_of(pick)}** 최근 90일 한국투자증권에 모인 투자의견 {ks['건수']}건 중 매수 {ks['매수']}건, "
                f"보유·중립 {ks['보유']}건, 매도 {ks['매도']}건입니다.")
         if ks["평균 목표가"] and ks["현재가"]:
             txt += (f" 목표가 평균({fmt_price(ks['평균 목표가'], pick)})은 현재가 {fmt_price(ks['현재가'], pick)}보다 "
                     f"{(ks['평균 목표가'] / ks['현재가'] - 1) * 100:+.1f}%이고, 범위는 {fmt_price(ks['최저'], pick)}~{fmt_price(ks['최고'], pick)}입니다.")
         st.markdown(red_neg(txt).replace("~", "\\~"))
-        st.caption(f"{name_of(pick)} 최근 투자의견 (한국투자증권 Open API 종목투자의견, 조회 전용)")
+        opinion_trend_chart(pick, b)
+        st.caption(f"{name_of(pick)} 최근 90일 투자의견 (한국투자증권 Open API 종목투자의견, 조회 전용)")
         show_table(kt.head(15))
-        st.caption("같은 증권사가 여러 번 낸 의견도 각각 한 건으로 셉니다(원자료에 증권사 이름이 없음).")
+        st.caption("같은 증권사가 여러 번 낸 의견도 각각 한 건으로 셉니다(원자료에 증권사 이름이 없음). "
+                   "'당시 전일 종가'는 의견이 나온 날 직전 종가로, 목표가를 그때 주가와 비교해 볼 수 있습니다.")
         return
     r, t = rec_counts(b), b.get("targets") or {}
     if r and r["합계"]:
@@ -525,46 +535,35 @@ def analysts(data, pick):
         up, dn = grade_moves(b)
         if up is not None:
             text += f" 최근 90일 등급 상향 {up}건, 하향 {dn}건입니다."
-        from core.ui import red_neg
         st.markdown(red_neg(text))
+    opinion_trend_chart(pick, b)
+    firm_latest(pick, b)
 
-        recs = b["recs"]
-        long = []
-        for _, row in recs.iterrows():
-            per = {"0m": "이번 달", "-1m": "1개월 전", "-2m": "2개월 전", "-3m": "3개월 전"}.get(row["period"], row["period"])
-            for en, ko in REC_COLS:
-                long.append({"시점": per, "의견": ko, "인원": int(_num(row.get(en)) or 0)})
-        df = pd.DataFrame(long)
-        colors = ["#0b6e4f", "#2e8b57", "#9e9e9e", "#ef9a9a", NEG]
-        hover = alt.selection_point(on="pointerover", fields=["의견"], empty=False, clear="pointerout")
-        ch = alt.Chart(df).mark_bar().encode(
-            y=alt.Y("시점:N", sort=["3개월 전", "2개월 전", "1개월 전", "이번 달"], title=None),
-            x=alt.X("인원:Q", stack="normalize", title="비중", axis=alt.Axis(format="%")),
-            color=alt.Color("의견:N", sort=[k for _, k in REC_COLS],
-                            scale=alt.Scale(domain=[k for _, k in REC_COLS], range=colors),
-                            legend=alt.Legend(orient="bottom", title=None)),
-            order=alt.Order("의견순:Q"),
-            opacity=alt.condition(hover, alt.value(1), alt.value(0.85)),
-            tooltip=["시점", "의견", alt.Tooltip("인원:Q", title="인원(명)")],
-        ).transform_calculate(의견순=f"indexof({[k for _, k in REC_COLS]}, datum.의견)").add_params(hover)
-        st.caption(f"{name_of(pick)} 투자의견 구성 변화 · 막대에 마우스를 올리면 인원이 나옵니다")
-        st.altair_chart(ch.properties(height=180), width="stretch")
+    recs = b.get("recs")
+    if isinstance(recs, pd.DataFrame) and not recs.empty and "period" in recs.columns:
+        with st.expander(f"{name_of(pick)} Yahoo 월별 의견 집계 (참고)"):
+            long = []
+            for _, row in recs.iterrows():
+                per = {"0m": "이번 달", "-1m": "1개월 전", "-2m": "2개월 전", "-3m": "3개월 전"}.get(row["period"], row["period"])
+                long.append({"시점": per, **{ko: int(_num(row.get(en)) or 0) for en, ko in REC_COLS}})
+            show_table(pd.DataFrame(long))
+            st.caption("Yahoo가 달마다 모은 집계입니다. 위 그래프는 증권사별 의견 변경 이력으로 날짜를 맞춰 다시 센 것이라 숫자가 다를 수 있습니다.")
 
-        g = b.get("grades")
-        if isinstance(g, pd.DataFrame) and not g.empty:
-            act = {"up": "상향", "down": "하향", "main": "유지", "init": "신규", "reit": "재확인"}
-            rec = g.sort_index(ascending=False).head(8)
-            st.caption(f"{name_of(pick)} 최근 증권사 의견 변경 8건")
-            show_table(pd.DataFrame({
-                "날짜": [d.strftime("%Y-%m-%d") for d in rec.index],
-                "증권사": rec.get("Firm", ""), "변경": [act.get(a, a) for a in rec.get("Action", [""] * len(rec))],
-                "이전 의견": rec.get("FromGrade", ""), "새 의견": rec.get("ToGrade", ""),
-                "목표주가": [fmt_price(_num(v), pick) for v in rec.get("currentPriceTarget", [None] * len(rec))]}))
-    else:
+    g = b.get("grades")
+    if isinstance(g, pd.DataFrame) and not g.empty:
+        act = {"up": "상향", "down": "하향", "main": "유지", "init": "신규", "reit": "재확인"}
+        rec = g.sort_index(ascending=False).head(8)
+        st.caption(f"{name_of(pick)} 최근 증권사 의견 변경 8건")
+        show_table(pd.DataFrame({
+            "날짜": [d.strftime("%Y-%m-%d") for d in rec.index],
+            "증권사": rec.get("Firm", ""), "변경": [act.get(a, a) for a in rec.get("Action", [""] * len(rec))],
+            "이전 의견": rec.get("FromGrade", ""), "새 의견": rec.get("ToGrade", ""),
+            "목표주가": [fmt_price(_num(v), pick) for v in rec.get("currentPriceTarget", [None] * len(rec))]}))
+    if not (r and r["합계"]) and _grade_frame(b) is None:
         st.caption(f"{name_of(pick)}의 애널리스트 의견 자료가 없습니다.")
     st.caption(f"출처: Yahoo Finance 애널리스트 집계(투자의견 분포, 목표주가, 증권사 의견 변경 이력) · "
                f"[{name_of(pick)} 분석 페이지](https://finance.yahoo.com/quote/{pick}/analysis/) · "
-               "의견 분포는 Yahoo가 모은 증권사 의견의 단순 집계이며, 증권사마다 기준과 갱신 시점이 다릅니다")
+               "증권사마다 의견 기준과 갱신 시점이 다릅니다")
 
 
 # ─────────────────────────────────────────────
@@ -590,7 +589,7 @@ def kr_data(sym):
     today = date.today()
     if kis.available():
         for key, fn in [("price", lambda: kis.price(code)),
-                        ("opinions", lambda: kis.invest_opinion(code, (today - timedelta(days=90)).strftime("%Y%m%d"),
+                        ("opinions", lambda: kis.invest_opinion(code, (today - timedelta(days=180)).strftime("%Y%m%d"),
                                                                 today.strftime("%Y%m%d"))),
                         ("estimate", lambda: kis.estimate_perform(code)),
                         ("investor", lambda: kis.investor(code)),
@@ -654,8 +653,8 @@ def _f(v):
         return None
 
 
-BUY_WORDS = ("매수", "BUY", "OUTPERFORM", "OVERWEIGHT", "STRONG", "ADD", "ACCUMULATE")
-SELL_WORDS = ("매도", "SELL", "UNDERPERFORM", "UNDERWEIGHT", "REDUCE")
+BUY_WORDS = ("매수", "BUY", "OUTPERFORM", "OVERWEIGHT", "STRONG", "ADD", "ACCUMULATE", "POSITIVE", "TOPPICK")
+SELL_WORDS = ("매도", "SELL", "UNDERPERFORM", "UNDERWEIGHT", "REDUCE", "NEGATIVE")
 
 
 def opinion_class(text):
@@ -665,6 +664,146 @@ def opinion_class(text):
     if any(w in t for w in BUY_WORDS):
         return "매수"
     return "보유·중립"
+
+
+# ─────────────────────────────────────────────
+# 투자의견 시점별 분포 (3개월 전 · 1개월 전 · 1주 전 · 하루 전)
+# ─────────────────────────────────────────────
+POINTS = [("3개월 전", 90), ("1개월 전", 30), ("1주 전", 7), ("하루 전", 1)]
+OP_CLASSES = ["매수", "보유·중립", "매도"]
+OP_COLORS = ["#2e8b57", "#9e9e9e", NEG]
+
+
+def _grade_frame(b):
+    g = b.get("grades")
+    if g is None or not isinstance(g, pd.DataFrame) or g.empty or "ToGrade" not in g.columns:
+        return None
+    df = g.copy()
+    idx = pd.to_datetime(df.index, errors="coerce")
+    df["_d"] = idx.tz_localize(None) if getattr(idx, "tz", None) is not None else idx
+    df = df[df["ToGrade"].astype(str).str.strip().ne("") & df["_d"].notna()]
+    return df if not df.empty else None
+
+
+def opinion_snapshots(sym, b):
+    """시점별 [매수, 보유·중립, 매도] 수. (행 목록, 출처 설명) 또는 ([], None).
+    해외: Yahoo 증권사 의견 변경 이력에서 그날까지 각 증권사의 마지막 의견(1년 이내).
+    국내: 한투 종목투자의견 중 그날까지 90일 안에 나온 의견 수."""
+    today = pd.Timestamp(date.today())
+    rows = []
+    ops = kr_data(sym).get("opinions") if kr_code(sym) else None
+    if ops:
+        df = pd.DataFrame(ops)
+        if "invt_opnn" in df.columns:
+            df["_d"] = pd.to_datetime(df.get("stck_bsop_date"), format="%Y%m%d", errors="coerce")
+            df["분류"] = df["invt_opnn"].map(opinion_class)
+            for label, days in POINTS:
+                asof = today - pd.Timedelta(days=days)
+                w = df[(df["_d"] <= asof) & (df["_d"] > asof - pd.Timedelta(days=90))]
+                rows.append({"시점": label, "기준일": asof.strftime("%Y-%m-%d"),
+                             **{c: int((w["분류"] == c).sum()) for c in OP_CLASSES}})
+            return rows, "한국투자증권 종목투자의견(그날까지 90일 안에 나온 의견 수, 같은 증권사 중복 포함)"
+    g = _grade_frame(b)
+    if g is not None:
+        for label, days in POINTS:
+            asof = today - pd.Timedelta(days=days)
+            w = g[(g["_d"] <= asof + pd.Timedelta(hours=23, minutes=59)) & (g["_d"] > asof - pd.Timedelta(days=365))]
+            last = w.sort_values("_d").groupby("Firm").tail(1) if "Firm" in w.columns else w
+            cls = last["ToGrade"].map(opinion_class)
+            rows.append({"시점": label, "기준일": asof.strftime("%Y-%m-%d"),
+                         **{c: int((cls == c).sum()) for c in OP_CLASSES}})
+        return rows, "Yahoo Finance 증권사 의견 변경 이력(그날까지 각 증권사의 마지막 의견, 1년 이내)"
+    return [], None
+
+
+def _share(r):
+    tot = sum(r[c] for c in OP_CLASSES)
+    return None if not tot else r["매수"] / tot * 100
+
+
+def opinion_heatmap(data):
+    """관심 종목 전체를 한 그래프에: 칸 색 = 매수 비율, 칸 글자 = 매수 비율."""
+    long = []
+    for s, b in data.items():
+        rows, _ = opinion_snapshots(s, b)
+        for r in rows:
+            tot = sum(r[c] for c in OP_CLASSES)
+            sh = _share(r)
+            long.append({"종목": name_of(s), "시점": r["시점"], "기준일": r["기준일"],
+                         "매수 비율": sh, "글자": "-" if sh is None else f"{sh:.0f}%",
+                         "매수": r["매수"], "보유·중립": r["보유·중립"], "매도": r["매도"], "의견 수": tot})
+    if not long:
+        st.caption("의견 이력 자료가 있는 종목이 없습니다.")
+        return
+    df = pd.DataFrame(long)
+    order = [p for p, _ in POINTS]
+    names = list(dict.fromkeys(df["종목"]))
+    base = alt.Chart(df).encode(
+        x=alt.X("시점:N", sort=order, title=None, axis=alt.Axis(orient="top", labelAngle=0)),
+        y=alt.Y("종목:N", sort=names, title=None))
+    hover = alt.selection_point(on="pointerover", fields=["종목", "시점"], empty=False, clear="pointerout")
+    tips = ["종목", "시점", "기준일", alt.Tooltip("매수 비율:Q", format=".0f", title="매수 비율(%)"),
+            "매수", "보유·중립", "매도", "의견 수"]
+    rect = base.mark_rect(stroke="white", strokeWidth=2).encode(
+        color=alt.Color("매수 비율:Q", scale=alt.Scale(domain=[0, 50, 100], range=[NEG, "#f3f3f3", "#2e8b57"]),
+                        legend=alt.Legend(title="매수 비율(%)", orient="bottom")),
+        opacity=alt.condition(hover, alt.value(1), alt.value(0.9)),
+        tooltip=tips).add_params(hover)
+    text = base.mark_text(fontSize=13).encode(
+        text="글자:N",
+        color=alt.condition("datum['매수 비율'] > 75 || datum['매수 비율'] < 20", alt.value("white"), alt.value("#222")),
+        tooltip=tips)
+    st.caption("관심 종목 전체 매수 의견 비율 · 왼쪽에서 오른쪽으로 갈수록 최근 · 칸에 마우스를 올리면 의견 수가 나옵니다")
+    st.altair_chart((rect + text).properties(height=34 * len(names) + 40), width="stretch")
+    chg = []
+    for n in names:
+        d = df[df["종목"] == n].set_index("시점")["매수 비율"]
+        if pd.notna(d.get("3개월 전")) and pd.notna(d.get("하루 전")) and abs(d["하루 전"] - d["3개월 전"]) >= 5:
+            chg.append(f"{n} {d['하루 전'] - d['3개월 전']:+.0f}%p")
+    if chg:
+        from core.ui import red_neg
+        st.markdown(red_neg("3개월 사이 매수 비율이 5%p 넘게 바뀐 종목: " + ", ".join(chg)))
+
+
+def opinion_trend_chart(sym, b):
+    rows, src = opinion_snapshots(sym, b)
+    if not rows:
+        st.caption(f"{name_of(sym)}의 시점별 의견 자료가 없습니다.")
+        return
+    long = [{"시점": r["시점"], "기준일": r["기준일"], "의견": c, "수": r[c]} for r in rows for c in OP_CLASSES]
+    df = pd.DataFrame(long)
+    hover = alt.selection_point(on="pointerover", fields=["의견"], empty=False, clear="pointerout")
+    ch = alt.Chart(df).mark_bar().encode(
+        y=alt.Y("시점:N", sort=[p for p, _ in POINTS], title=None),
+        x=alt.X("수:Q", stack="normalize", title="비중", axis=alt.Axis(format="%")),
+        color=alt.Color("의견:N", sort=OP_CLASSES, scale=alt.Scale(domain=OP_CLASSES, range=OP_COLORS),
+                        legend=alt.Legend(orient="bottom", title=None)),
+        order=alt.Order("의견순:Q"),
+        opacity=alt.condition(hover, alt.value(1), alt.value(0.85)),
+        tooltip=["시점", "기준일", "의견", alt.Tooltip("수:Q", title="의견 수")],
+    ).transform_calculate(의견순=f"indexof({OP_CLASSES}, datum.의견)").add_params(hover)
+    st.caption(f"{name_of(sym)} 투자의견 구성 변화 (3개월 전 → 하루 전) · 막대에 마우스를 올리면 의견 수가 나옵니다")
+    st.altair_chart(ch.properties(height=190), width="stretch")
+    tbl = pd.DataFrame([{"시점": r["시점"], "기준일": r["기준일"], "매수": r["매수"], "보유·중립": r["보유·중립"],
+                         "매도": r["매도"], "매수 비율": "-" if _share(r) is None else f"{_share(r):.0f}%"}
+                        for r in rows])
+    show_table(tbl)
+    st.caption(f"출처: {src}")
+
+
+def firm_latest(sym, b):
+    g = _grade_frame(b)
+    if g is None or "Firm" not in g.columns:
+        return
+    last = g.sort_values("_d").groupby("Firm").tail(1).sort_values("_d", ascending=False)
+    last = last[last["_d"] > pd.Timestamp(date.today() - timedelta(days=365))]
+    if last.empty:
+        return
+    with st.expander(f"{name_of(sym)} 증권사별 최신 의견 {len(last)}곳 (최근 1년)"):
+        show_table(pd.DataFrame({
+            "증권사": last["Firm"], "최신 의견": last["ToGrade"], "분류": last["ToGrade"].map(opinion_class),
+            "날짜": last["_d"].dt.strftime("%Y-%m-%d"),
+            "목표주가": [fmt_price(_num(v), sym) for v in last.get("currentPriceTarget", [None] * len(last))]}))
 
 
 def kis_opinion_summary(sym):
@@ -677,6 +816,10 @@ def kis_opinion_summary(sym):
     if df.empty or "invt_opnn" not in df.columns:
         return None, None
     df["분류"] = df["invt_opnn"].map(opinion_class)
+    df["_d"] = pd.to_datetime(df.get("stck_bsop_date"), format="%Y%m%d", errors="coerce")
+    df = df[df["_d"] > pd.Timestamp(date.today() - timedelta(days=90))].sort_values("_d", ascending=False)
+    if df.empty:
+        return None, None
     tgt = pd.to_numeric(df.get("hts_goal_prc"), errors="coerce")
     tgt = tgt[tgt > 0]
     cur = _f((k.get("price") or {}).get("stck_prpr"))
@@ -687,6 +830,7 @@ def kis_opinion_summary(sym):
         "날짜": pd.to_datetime(df.get("stck_bsop_date"), format="%Y%m%d", errors="coerce").dt.strftime("%Y-%m-%d"),
         "투자의견": df["invt_opnn"], "직전 의견": df.get("rgbf_invt_opnn", ""),
         "목표가": [fmt_price(_f(v), sym) if _f(v) else "-" for v in df.get("hts_goal_prc", [None] * len(df))],
+        "당시 전일 종가": [fmt_price(_f(v), sym) if _f(v) else "-" for v in df.get("stck_prdy_clpr", [None] * len(df))],
         "괴리율": [_pct(_f(v)) for v in df.get("dprt", [None] * len(df))]})
     return summ, table
 
@@ -830,7 +974,7 @@ def render():
     revisions(data, pick)
 
     st.markdown("---")
-    st.markdown("**⑤ 애널리스트 의견 종합** · 투자의견 분포, 목표주가, 최근 의견 변경")
+    st.markdown("**⑤ 애널리스트 의견 종합** · 투자의견 분포와 시점별 변화(3개월·1개월·1주·하루 전), 목표주가, 최근 의견 변경")
     analysts(data, pick)
 
     if kr_code(pick):
