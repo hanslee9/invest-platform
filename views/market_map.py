@@ -76,6 +76,11 @@ def load_us(universe):
             m = sp.merge(q.drop(columns=["name", "industry"]), on="symbol", how="left", suffixes=("", "_y"))
             miss = m[m["regularMarketPrice"].isna()]["symbol"].tolist()
             m = m.dropna(subset=["regularMarketPrice"])
+            base = m["name"].str.replace(r"\s*\(Class [A-Z]\)", "", regex=True)
+            dup = base.duplicated(keep="first")          # GOOGL·GOOG처럼 한 회사 두 주식: 시가총액이 회사 전체라 겹침 → 하나만
+            if dup.any():
+                diag.append({"자료": "같은 회사 다른 주식 종류 제외", "받은 수": int(dup.sum()), "오류": ", ".join(m[dup]["symbol"])})
+            m = m[~dup]
             m["sector_ko"] = m["sector"].map(GICS_SECTOR_KO).fillna(m["sector"])
             if miss:
                 diag.append({"자료": "S&P 500 가운데 시세 없음", "받은 수": len(miss), "오류": ", ".join(miss[:15])})
@@ -83,7 +88,8 @@ def load_us(universe):
         except Exception as e:
             errs.append(f"S&P 500 구성: {type(e).__name__}: {scrub(e)[:120]}")
             note = "S&P 500 구성 목록을 받지 못해 미국 시가총액 상위 500개(Yahoo 섹터)로 대신 보여 줍니다."
-    q = q.sort_values("marketCap", ascending=False).head(500)
+    q = q.sort_values("marketCap", ascending=False)
+    q = q[~q["longName"].fillna(q["symbol"]).duplicated(keep="first")].head(500)
     return q, errs, diag, note
 
 
@@ -152,6 +158,10 @@ def load_kr(markets):
         return pd.DataFrame(), errs, diag, "Yahoo 종목 검색에서 시세를 받지 못했습니다."
     q = pd.concat(parts, ignore_index=True).sort_values("marketCap", ascending=False)
     q["code"] = q["symbol"].str.split(".").str[0]
+    pref = ~q["code"].str.endswith("0")           # 우선주(코드 끝 5·7·9·K 등): Yahoo가 회사 전체 시가총액을 붙여 겹쳐 셈 → 뺌
+    if pref.any():
+        diag.append({"자료": "우선주 제외", "받은 수": int(pref.sum()), "오류": ", ".join(q[pref]["code"].head(10))})
+    q = q[~pref]
     q["sector_ko"] = q["sector"].map(YAHOO_SECTOR_KO)
     infos, fails, left = kr_names(q)
     names = []
@@ -220,7 +230,7 @@ def leaf_hover(r, kr):
         lines.append(f"52주 범위 {fmt_px(lo, kr)} ~ {fmt_px(hi, kr)} (위치 {pos:.0f}%)")
     if c52 is not None and not pd.isna(c52):
         lines.append("52주 등락 " + _span(f"{c52:+.1f}%", c52))
-    if r.get("averageAnalystRating"):
+    if isinstance(r.get("averageAnalystRating"), str) and r["averageAnalystRating"]:
         lines.append(f"애널리스트 평균 의견 {html.escape(str(r['averageAnalystRating']))} (1 강력매수 ~ 5 매도)")
     dy = r.get("dividendYield")
     if dy is not None and not pd.isna(dy) and dy > 0:
@@ -419,7 +429,7 @@ def render_us():
         df, errs, diag, note = load_us(universe)
     _render(df, errs, diag, note, False, universe,
             "출처: Yahoo Finance 종목 검색(현재가·등락·시가총액·PER·52주·애널리스트 평균 의견, yfinance), "
-            "위키백과 S&P 500 구성 목록(GICS 섹터·세부업종). 미국 시세는 15분가량 늦을 수 있고, 장이 닫히면 마지막 종가입니다. 10분마다 새로 받음.")
+            "위키백과 S&P 500 구성 목록(GICS 섹터·세부업종). 한 회사에 주식 종류가 둘이면(GOOGL·GOOG 등) 하나만 표시. 미국 시세는 15분가량 늦을 수 있고, 장이 닫히면 마지막 종가입니다. 10분마다 새로 받음.")
 
 
 def render_kr():
@@ -430,6 +440,6 @@ def render_kr():
         df, errs, diag, note = load_kr(markets)
     _render(df, errs, diag, note, True, pick,
             f"출처: Yahoo Finance 종목 검색(현재가·등락·시가총액·PER·52주·한글 이름·업종, yfinance). "
-            f"시가총액 {KR_MIN_CAP / 1e8:,.0f}억 원 이상, 코스피 상위 {KR_MAX['KSC']}개·코스닥 상위 {KR_MAX['KOE']}개. "
+            f"시가총액 {KR_MIN_CAP / 1e8:,.0f}억 원 이상, 코스피 상위 {KR_MAX['KSC']}개·코스닥 상위 {KR_MAX['KOE']}개, 우선주 제외. "
             "Yahoo 국내 시세는 20분가량 늦을 수 있습니다. 섹터·업종은 Yahoo(모닝스타) 분류입니다. "
             "한투는 종목 하나씩만 조회돼 이 지도에는 쓰지 않고, 국내 종목 자세한 값은 4·6·8번 탭에서 한투로 봅니다.")
