@@ -144,23 +144,45 @@ def watch_matrix(data, symbols):
     return pd.DataFrame(rows)
 
 
-def matrix_chart(df, symbols):
+def yahoo_matrix(yh, symbols):
+    """13F를 못 받을 때: Yahoo 상위 보유 기관(종목별 10곳)의 직전 보고 대비 주식 수 변화."""
+    rows = []
+    for s in symbols:
+        top = (yh.get(s) or {}).get("top")
+        if not isinstance(top, pd.DataFrame) or top.empty or "Holder" not in top.columns:
+            continue
+        for _, r in top.iterrows():
+            chg = _num(r.get("pctChange"))
+            if chg is None:
+                continue
+            chg *= 100
+            rows.append({"종목": E.name_of(s), "기관": str(r["Holder"]).replace(", Inc", "").replace(" Inc.", "")[:28],
+                         "글자": f"{chg:+.1f}%", "변화": max(min(chg, 20), -20),
+                         "구분": "늘림" if chg > 0.5 else "줄임" if chg < -0.5 else "유지",
+                         "주식 수": shares_txt(_num(r.get("Shares"))), "지난 분기 주식 수": "-",
+                         "평가액": usd(_num(r.get("Value"))),
+                         "포트폴리오 비중": "-" if _num(r.get("pctHeld")) is None else f"지분 {_num(r.get('pctHeld')) * 100:.2f}%"})
+    return pd.DataFrame(rows)
+
+
+def matrix_chart(df, symbols, insts=None, scale=100, note=None):
     if df.empty:
         st.caption("대표 기관 중 관심 종목(미국)을 보유한 곳이 없습니다.")
         return
     names = [E.name_of(s) for s in symbols if E.name_of(s) in set(df["종목"])]
-    insts = [INST[c][0] for c, _, _ in INSTITUTIONS if INST[c][0] in set(df["기관"])]
+    if insts is None:
+        insts = [INST[c][0] for c, _, _ in INSTITUTIONS if INST[c][0] in set(df["기관"])]
     hover = alt.selection_point(on="pointerover", fields=["종목", "기관"], empty=False, clear="pointerout")
     tips = ["종목", "기관", "구분", alt.Tooltip("글자:N", title="주식 수 변화"), "주식 수", "지난 분기 주식 수", "평가액", "포트폴리오 비중"]
     base = alt.Chart(df).encode(x=alt.X("기관:N", sort=insts, title=None, axis=alt.Axis(orient="top", labelAngle=0, labelLimit=120)),
                                 y=alt.Y("종목:N", sort=names, title=None))
     rect = base.mark_rect(stroke="white", strokeWidth=2).encode(
-        color=alt.Color("변화:Q", scale=alt.Scale(domain=[-100, 0, 100], range=[NEG, "#f3f3f3", "#2e8b57"]),
+        color=alt.Color("변화:Q", scale=alt.Scale(domain=[-scale, 0, scale], range=[NEG, "#f3f3f3", "#2e8b57"]),
                         legend=alt.Legend(title="주식 수 변화(%)", orient="bottom")),
         opacity=alt.condition(hover, alt.value(1), alt.value(0.9)), tooltip=tips).add_params(hover)
     text = base.mark_text(fontSize=12).encode(
-        text="글자:N", color=alt.condition("abs(datum['변화']) > 60", alt.value("white"), alt.value("#222")), tooltip=tips)
-    st.caption("관심 종목(미국)을 대표 기관이 지난 분기보다 늘렸는지 줄였는지 · 빈칸은 보유하지 않음 · 칸에 마우스를 올리면 주식 수와 평가액이 나옵니다")
+        text="글자:N", color=alt.condition(f"abs(datum['변화']) > {scale * 0.6}", alt.value("white"), alt.value("#222")), tooltip=tips)
+    st.caption(note or "관심 종목(미국)을 대표 기관이 지난 분기보다 늘렸는지 줄였는지 · 빈칸은 보유하지 않음 · 칸에 마우스를 올리면 주식 수와 평가액이 나옵니다")
     st.altair_chart((rect + text).properties(height=36 * len(names) + 50), width="stretch")
 
 
@@ -394,7 +416,19 @@ def render():
 
     st.markdown("---")
     st.markdown("**① 관심 종목을 대표 기관이 늘렸나 줄였나** · 최근 13F와 그 전 분기 비교")
-    matrix_chart(mx, symbols)
+    us_syms = [s for s in symbols if not E.is_krw(s)]
+    if data:
+        matrix_chart(mx, symbols)
+    else:
+        ym = yahoo_matrix(yh, us_syms)
+        st.info("SEC 13F를 아직 받지 못해, 대신 Yahoo가 집계한 종목별 상위 보유 기관 10곳의 직전 보고 대비 변화를 보여 드립니다.")
+        if not ym.empty:
+            cnt = ym["기관"].value_counts()
+            insts = list(cnt[cnt >= 2].index)[:8]
+            ym = ym[ym["기관"].isin(insts)]
+            matrix_chart(ym, us_syms, insts=insts, scale=10,
+                         note="관심 종목(미국) 상위 보유 기관 중 두 종목 이상에 이름이 오른 곳 · 직전 보고 대비 주식 수 변화(%) · "
+                              "칸에 마우스를 올리면 지분율과 평가액이 나옵니다 · 출처: Yahoo Finance")
 
     st.markdown("---")
     st.markdown("**② 대표 기관 포트폴리오** · 상위 종목, 새로 산·다 판 종목")
