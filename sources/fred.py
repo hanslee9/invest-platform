@@ -26,3 +26,15 @@ def fred_series(code: str, start: str) -> pd.Series:
         s = pd.Series(df.iloc[:, 1].values, index=df.iloc[:, 0].values)
     s.index = pd.to_datetime(s.index)
     return pd.to_numeric(s, errors="coerce").dropna().rename(code)
+
+
+def fred_release_dates(start: str, end: str) -> list:
+    """FRED 발표 일정 (API 키가 있을 때만). [{"name": 발표 이름, "date": "YYYY-MM-DD"}, ...]"""
+    key = _key()
+    if not key:
+        return []
+    txt = http_get("https://api.stlouisfed.org/fred/releases/dates",
+                   {"api_key": key, "file_type": "json", "realtime_start": start, "realtime_end": end,
+                    "include_release_dates_with_no_data": "true", "limit": 1000, "sort_order": "asc"})
+    return [{"name": r.get("release_name", ""), "date": r.get("date", "")}
+            for r in json.loads(txt).get("release_dates", [])]

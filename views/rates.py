@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from config.rates_series import ECOS, FRED, KR_CURVE, US_CURVE
-from core.ui import line_chart, memo_box
+from core.ui import card, line_chart, memo_box, show_table
 from sources.ecos import ecos_key, ecos_series
 from sources.fred import fred_series
 
@@ -57,6 +57,30 @@ def load(years):
     return d, errors, timing
 
 
+# 진단표 등에 쓰는 이름 (코드 대신 알아보기 쉬운 이름)
+LABELS = {
+    "us_3M": "미국 국채 3개월", "us_2Y": "미국 국채 2년", "us_5Y": "미국 국채 5년",
+    "us_10Y": "미국 국채 10년", "us_30Y": "미국 국채 30년",
+    "fed_upper": "미국 기준금리(상단)", "t10y2y": "미국 10년-2년 금리차", "t10y3m": "미국 10년-3개월 금리차",
+    "hy": "하이일드 회사채 스프레드", "ig": "투자등급 회사채 스프레드", "real10": "미국 10년 실질금리",
+    "kr10_m": "한국 10년 국채(월평균)", "kr3m_m": "한국 3개월 금리(월평균)", "krcall_m": "한국 콜금리(월평균)",
+    "kr_1Y": "한국 국고채 1년", "kr_3Y": "한국 국고채 3년", "kr_5Y": "한국 국고채 5년",
+    "kr_10Y": "한국 국고채 10년", "kr_20Y": "한국 국고채 20년", "kr_30Y": "한국 국고채 30년",
+    "kr_base": "한국 기준금리", "kr_aa": "한국 회사채 3년 AA-",
+}
+_CODES = {"us_" + lab: code for lab, _, code in US_CURVE} | dict(FRED) | \
+    {"kr_" + lab: f"ECOS 817Y002/{item}" for lab, _, item in KR_CURVE} | \
+    {k: f"ECOS {a}/{b}" for k, (a, b) in ECOS.items()}
+
+
+def label_of(key):
+    return LABELS.get(key, key)
+
+
+def code_of(key):
+    return _CODES.get(key, "")
+
+
 # ─────────────────────────────────────────────
 # 계산 도우미
 # ─────────────────────────────────────────────
@@ -101,14 +125,12 @@ def kr_policy(d):
 def _kpi(col, label, s, unit="%", sign=False, monthly=False):
     v, dt = last(s)
     bp = change_bp(s, 30)
-    with col:
-        if v is None:
-            st.metric(label, "-")
-            st.caption("자료 없음")
-            return
-        val = f"{v:+.2f}{unit}" if sign else f"{v:.2f}{unit}"
-        st.metric(label, val, None if bp is None else f"{bp:+.0f}bp (1개월)", delta_color="off")
-        st.caption(f"{dt.year}년 {dt.month}월" if monthly else dt.strftime("%Y-%m-%d"))
+    if v is None:
+        card(col, label, "-", caption="자료 없음")
+        return
+    val = f"{v:+.2f}{unit}" if sign else f"{v:.2f}{unit}"
+    card(col, label, val, None if bp is None else f"{bp:+.0f}bp (1개월)",
+         f"{dt.year}년 {dt.month}월" if monthly else dt.strftime("%Y-%m-%d"), value_num=v, delta_num=bp)
 
 
 def kpis(d):
@@ -288,10 +310,10 @@ def render():
     memo_box(memo(d), RULES)
 
     if errors:
-        st.warning("불러오지 못한 자료: " + ", ".join(errors))
+        st.warning("불러오지 못한 자료: " + ", ".join(label_of(k) for k in errors))
     with st.expander("진단 (자료별 소요 시간·오류)"):
-        st.dataframe(pd.DataFrame([{"자료": k, "초": timing[k], "건수": len(d[k]), "오류": errors.get(k, "")}
-                                   for k in timing]), hide_index=True, width="stretch")
+        show_table(pd.DataFrame([{"자료": label_of(k), "코드": code_of(k), "받는 데 걸린 시간(초)": timing[k],
+                                  "받은 건수": len(d[k]), "오류": errors.get(k, "")} for k in timing]))
     src = "출처: FRED(미국 국채·기준금리·금리차·신용 스프레드·실질금리, 한국 금리 월평균은 OECD 자료)"
     if d["kr_daily"]:
         src += " · 한국은행 ECOS(국고채·기준금리·회사채)"

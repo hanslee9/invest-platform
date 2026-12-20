@@ -1,10 +1,54 @@
-"""모든 카테고리가 같이 쓰는 화면 조각: 수치 카드, 선·막대 차트, 자동 메모."""
+"""모든 카테고리가 같이 쓰는 화면 조각: 수치 카드, 선·막대 차트, 표, 자동 메모.
+마이너스 숫자는 앱 전체에서 붉은 글씨(NEG)로 표시."""
+import html
+import re
+
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 ACCENT = "#0d7680"
-PALETTE = ["#0d7680", "#c05a00", "#990f3d", "#5b6abf", "#7a7a7a", "#2e8b57"]
+NEG = "#d32f2f"          # 마이너스 숫자 색
+PALETTE = ["#0d7680", "#c05a00", "#7b4fa0", "#5b6abf", "#7a7a7a", "#2e8b57"]
+
+# 문장 속 마이너스 숫자: 앞이 글자·숫자가 아닐 때만 (10년-2년, 2026-12-17 같은 건 제외)
+_NEG_RE = re.compile(r"(?<![\w.)])([-−]\d[\d,]*(?:\.\d+)?\s?(?:%p|%|bp|천 명|만 명|만 건|천건|천명)?)")
+
+
+def red_neg(text: str) -> str:
+    """마크다운 문장 안의 마이너스 숫자를 붉은 글씨로."""
+    return _NEG_RE.sub(lambda m: f":red[{m.group(1)}]", text)
+
+
+def is_neg(v) -> bool:
+    if v is None:
+        return False
+    if isinstance(v, (int, float)):
+        return not pd.isna(v) and v < 0
+    m = re.match(r"^\s*[-−](\d[\d,]*(?:\.\d+)?)", str(v))
+    return bool(m) and float(m.group(1).replace(",", "")) != 0     # '-0.0'처럼 반올림해 0이면 빨강 아님
+
+
+def style_neg(df: pd.DataFrame):
+    """표에서 마이너스 값(숫자 또는 '-'로 시작하는 숫자 글자)을 붉은 글씨로."""
+    return df.style.map(lambda v: f"color:{NEG}; font-weight:600" if is_neg(v) else "")
+
+
+def show_table(df: pd.DataFrame, **kw):
+    st.dataframe(style_neg(df), hide_index=True, width="stretch", **kw)
+
+
+def card(col, label, value, delta=None, caption=None, value_num=None, delta_num=None):
+    """수치 카드. 값·변화가 마이너스면 붉은 글씨."""
+    vneg = is_neg(value_num if value_num is not None else value)
+    dneg = is_neg(delta) and (delta_num is None or is_neg(delta_num))
+    parts = [f'<div class="kpi-l">{html.escape(label)}</div>',
+             f'<div class="kpi-v" style="color:{NEG if vneg else "inherit"}">{html.escape(str(value))}</div>']
+    if delta:
+        parts.append(f'<div class="kpi-d" style="color:{NEG if dneg else "#5f6b6b"}">{html.escape(delta)}</div>')
+    parts.append(f'<div class="kpi-c">{html.escape(caption or "자료 없음")}</div>')
+    with col:
+        st.markdown(f'<div class="kpi">{"".join(parts)}</div>', unsafe_allow_html=True)
 
 
 def fmt_value(v, unit):
@@ -18,18 +62,16 @@ def fmt_value(v, unit):
 
 
 def kpi_card(col, label, value, unit, prev=None, when=None, freq_word="전기"):
-    with col:
-        delta = None
-        if prev is not None and value is not None and not pd.isna(prev):
-            d = value - prev
-            if unit in ("천명", "천건"):
-                delta = f"{d / 10:+,.1f}만 {unit[1:]} ({freq_word} 대비)"
-            elif unit == "pt":
-                delta = f"{d:+.1f} ({freq_word} 대비)"
-            else:
-                delta = f"{d:+.2f}%p ({freq_word} 대비)"
-        st.metric(label, fmt_value(value, unit), delta, delta_color="off")
-        st.caption(when or "자료 없음")
+    delta, d = None, None
+    if prev is not None and value is not None and not pd.isna(prev):
+        d = value - prev
+        if unit in ("천명", "천건"):
+            delta = f"{d / 10:+,.1f}만 {unit[1:]} ({freq_word} 대비)"
+        elif unit == "pt":
+            delta = f"{d:+.1f} ({freq_word} 대비)"
+        else:
+            delta = f"{d:+.2f}%p ({freq_word} 대비)"
+    card(col, label, fmt_value(value, unit), delta, when, value_num=value, delta_num=d)
 
 
 def line_chart(df: pd.DataFrame, y_title: str, rule=None, height=260):
@@ -73,7 +115,7 @@ def bar_chart(s: pd.Series, y_title: str, height=240):
     ch = alt.Chart(df).mark_bar().encode(
         x=alt.X("날짜:T", title=None),
         y=alt.Y("값:Q", title=y_title),
-        color=alt.condition("datum.값 < 0", alt.value("#990f3d"), alt.value(ACCENT)),
+        color=alt.condition("datum.값 < 0", alt.value(NEG), alt.value(ACCENT)),
         opacity=alt.condition(hover, alt.value(1), alt.value(0.75)),
         tooltip=[alt.Tooltip("날짜:T", title="날짜", format="%Y-%m"), alt.Tooltip("값:Q", title=y_title, format=",.2f")],
     ).add_params(hover)
@@ -84,7 +126,7 @@ def memo_box(notes, rules_text):
     if notes:
         for level, text in notes:
             icon = {"warn": "🔴", "watch": "🟠", "info": "🔵"}.get(level, "•")
-            st.markdown(f"{icon} {text}")
+            st.markdown(f"{icon} {red_neg(text)}")
     else:
         st.caption("기준에 걸린 변화가 없습니다.")
     with st.expander("메모 기준 보기"):

@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-from views import macro, rates
+from views import calendar, macro, rates
 from views.placeholder import make
 
 st.set_page_config(page_title="투자 정보 플랫폼", page_icon="📊", layout="wide")
@@ -14,6 +14,11 @@ st.markdown("""
 h1, h2, h3, h4, h5 { color:#0d7680; }
 div[data-testid="stMetricValue"] { font-size:1.5rem; }
 div[data-testid="stMetricLabel"] p { font-size:0.85rem; }
+.kpi { padding:2px 0 10px 0; }
+.kpi-l { font-size:0.85rem; color:#31333f; margin-bottom:2px; }
+.kpi-v { font-size:1.5rem; font-weight:600; line-height:1.3; }
+.kpi-d { font-size:0.85rem; margin-top:2px; }
+.kpi-c { font-size:0.78rem; color:#808495; margin-top:4px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -39,7 +44,7 @@ check_password()
 CATEGORIES = [
     ("1", "거시지표", "🌐", macro.render),
     ("2", "금리·채권", "📈", rates.render),
-    ("3", "경제 캘린더", "🗓️", ["FOMC·금통위 일정", "미국 CPI·고용, 한국 물가·고용 발표일", "이번 주와 다음 주 중심"]),
+    ("3", "경제 캘린더", "🗓️", calendar.render),
     ("4", "실적·컨센서스", "🧾", ["관심 종목 실적 발표일", "예상치 대비 실적", "추정치 변화"]),
     ("5", "밸류에이션", "⚖️", ["S&P500·코스피 PER·PBR", "장기 평균 대비 위치", "주식 기대수익률과 금리 비교"]),
     ("6", "기관 보유(13F·DART)", "🏦", ["주요 기관 미국 보유 종목 변화(13F)", "국내 대량보유 공시(DART)"]),

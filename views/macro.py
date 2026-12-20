@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from config.macro_indicators import INDICATORS, KPI_KR, KPI_US, SOURCE_LINKS
-from core.ui import bar_chart, fmt_value, kpi_card, line_chart, memo_box
+from core.ui import bar_chart, fmt_value, kpi_card, line_chart, memo_box, style_neg, show_table
 from sources.fred import fred_series
 from sources.oecd import oecd_series
 
@@ -262,14 +262,16 @@ def render():
                 "기준": when_label(ts, ind["freq"]) or "-",
                 "출처": SOURCE_LINKS[ind["source"]].format(code=code),
             })
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+        st.dataframe(style_neg(pd.DataFrame(rows)), hide_index=True, width="stretch",
                      column_config={"출처": st.column_config.LinkColumn("출처", display_text="열기")})
 
     if failed:
         st.warning("불러오지 못한 지표: " + ", ".join(failed))
     with st.expander("진단 (자료별 소요 시간·오류)"):
-        st.dataframe(pd.DataFrame([
-            {"지표": f'{i["country"]} {i["name"]}', "초": timing.get(i["id"]),
-             "건수": len(d[i["id"]]), "오류": failed.get(f'{i["country"]} {i["name"]}', "")}
-            for i in INDICATORS]), hide_index=True, width="stretch")
+        show_table(pd.DataFrame([
+            {"지표": f'{i["country"]} {i["name"]}',
+             "코드": i["code"] if isinstance(i["code"], str) else "OECD " + i["code"][1],
+             "받는 데 걸린 시간(초)": timing.get(i["id"]),
+             "받은 건수": len(d[i["id"]]), "오류": failed.get(f'{i["country"]} {i["name"]}', "")}
+            for i in INDICATORS]))
     st.caption("출처: FRED(미국 지표, 한국 GDP·실업률·수출) · OECD(한국 CPI) · 자료는 6시간 동안 저장해 두고 씁니다")
