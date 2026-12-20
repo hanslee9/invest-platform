@@ -4,7 +4,29 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-20.4b"   # 배포 때 바꾸면 클라우드가 모든 화면 코드를 새로 읽음
+APP_VERSION = "2026-12-20.4b"
+
+
+def _reload_changed_modules():
+    """클라우드는 GitHub에서 새 코드를 받아도 이미 읽어 둔 화면 코드(views/core/config/sources)를
+    다시 읽지 않음. 파일이 바뀐 모듈만 골라 다시 읽음."""
+    import importlib
+    import os
+    import sys
+    seen = sys.__dict__.setdefault("_ip_mtimes", {})
+    for prefix in ("config", "sources", "core", "views"):
+        for name in sorted(n for n in list(sys.modules) if n == prefix or n.startswith(prefix + ".")):
+            mod = sys.modules.get(name)
+            path = getattr(mod, "__file__", None)
+            if not path or not os.path.exists(path):
+                continue
+            mt = os.path.getmtime(path)
+            if name in seen and seen[name] != mt:
+                importlib.reload(mod)
+            seen[name] = mt
+
+
+_reload_changed_modules()
 
 from views import calendar, earnings, macro, rates
 from views.placeholder import make
