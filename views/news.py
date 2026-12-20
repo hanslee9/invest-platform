@@ -83,12 +83,15 @@ def stock_news(sym):
         parts.append(("Yahoo", _cached(("y", sym), lambda: N.yahoo_news(sym, 30))))
         parts.append(("Google 뉴스", _cached(("g", sym), lambda: N.fetch_feed(gnews(f"{sym} stock", "en")))))
     rows, errs = [], []
+    junk = re.compile(r"[A-Z]{1,6}\d{6}[CP]\d{8}|\b(call|put) \(|interactive stock chart", re.I)   # 옵션 시세 페이지
     for via, (items, err) in parts:
         if err:
             errs.append(f"{via}: {err}")
         for it in items:
             src = it.get("src") or via
             title = N._google_title(it["title"], src) if via == "Google 뉴스" else it["title"]
+            if junk.search(title):
+                continue
             rows.append({"종목": sym, "이름": name, "받은 곳": via, "언론사": src, "제목": title,
                          "링크": it.get("link", ""), "시각": it.get("when")})
     df = pd.DataFrame(rows, columns=["종목", "이름", "받은 곳", "언론사", "제목", "링크", "시각"])
@@ -262,7 +265,7 @@ def headline_block(df, side, topic, query):
         d = d[d["제목"].map(lambda t: topic in topics_of(t))]
     if query:
         d = d[d["제목"].str.contains(re.escape(query), case=False, na=False)]
-    st.caption(f"{len(d)}건 · 최신순 25건")
+    st.caption(f"받은 전체 {len(d)}건 (24시간 안 {len(within(d, 24))}건) · 최신순 25건")
     lines(d)
 
 

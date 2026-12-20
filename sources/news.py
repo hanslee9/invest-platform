@@ -29,6 +29,8 @@ def _when(s):
     if not s:
         return None
     s = s.strip()
+    if "," in s[:5]:                       # RFC 822 형식에서 '+09:00'처럼 콜론 있는 시간대는 UTC로 잘못 읽힘 → '+0900'
+        s = re.sub(r"([+-]\d\d):(\d\d)$", r"\1\2", s)
     try:
         d = parsedate_to_datetime(s)
     except Exception:

@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-20.news1"
+APP_VERSION = "2026-12-20.news2"
 
 
 def _reload_changed_modules():

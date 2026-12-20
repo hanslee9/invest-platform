@@ -24,8 +24,7 @@ FEEDS = [
     ("해외", "Google 뉴스(영문 경제)", gnews("stock market OR economy OR Fed", "en")),
     ("국내", "연합뉴스 경제", "https://www.yna.co.kr/rss/economy.xml"),
     ("국내", "연합뉴스 마켓", "https://www.yna.co.kr/rss/market.xml"),
-    ("국내", "한국경제 경제", "https://www.hankyung.com/feed/economy"),
-    ("국내", "한국경제 증권", "https://www.hankyung.com/feed/finance"),
+    ("국내", "한국경제(Google 뉴스 경유)", gnews("site:hankyung.com 경제 OR 증시 OR 금리")),   # 한경 RSS는 클라우드 서버를 막음(403)
     ("국내", "매일경제 경제", "https://www.mk.co.kr/rss/30100041/"),
     ("국내", "매일경제 증권", "https://www.mk.co.kr/rss/50200011/"),
     ("국내", "Google 뉴스(국내 경제)", gnews("증시 OR 코스피 OR 금리 OR 환율")),
@@ -50,4 +49,4 @@ TOPICS = {
 # 관심 종목 뉴스에서 주의 표시할 낱말
 ALERT_WORDS = ["하향", "급락", "폭락", "소송", "리콜", "조사", "제재", "적자", "감산", "손실",
                "downgrade", "downgrades", "plunge", "plunges", "tumble", "tumbles", "lawsuit", "probe",
-               "recall", "investigation", "sanction", "loss", "cuts", "slump", "slumps", "sink", "sinks"]
+               "recall", "investigation", "sanction", "loss", "slump", "slumps", "sink", "sinks"]
