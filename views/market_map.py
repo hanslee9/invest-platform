@@ -135,6 +135,42 @@ def kr_names(df, budget=20.0):
     return infos, fails, left
 
 
+def kr_enrich(df, watch, budget=15.0, top=40):
+    """한투 현재가 조회로 PER(직전 결산)·PBR·52주 최고/최저를 채움. 관심 종목 먼저, 그다음 시가총액 큰 순.
+    6시간 저장, 시간 한도를 넘으면 다음에 이어서. 돌려줌: (채운 수, 남은 수, 실패 목록)"""
+    from sources import kis
+    if not kis.available():
+        return 0, 0, ["한투 키 없음"]
+    wcodes = [w.split(".")[0] for w in watch if w.endswith((".KS", ".KQ"))]
+    order = [c for c in wcodes if c in set(df["code"])] + [c for c in df["code"].head(top) if c not in wcodes]
+    t0, done, left, fails, streak = time.time(), 0, 0, [], 0
+    for c in order:
+        hit = _CACHE.get(("kisprice", c))
+        if not (hit and time.time() - hit[0] < hit[2]):
+            if time.time() - t0 > budget or streak >= 3:
+                left += 1
+                continue
+            try:
+                v = kis.price(c)
+                _CACHE[("kisprice", c)] = (time.time(), v, 6 * 3600)
+                streak = 0
+            except Exception as e:
+                _CACHE[("kisprice", c)] = (time.time(), {}, 1800)
+                fails.append(f"{c}: {scrub(e)[:60]}")
+                streak += 1
+                continue
+            hit = _CACHE[("kisprice", c)]
+        p = hit[1] or {}
+        m = df["code"] == c
+        vals = {"kis_per": _num(p.get("per")), "kis_pbr": _num(p.get("pbr")),
+                "fiftyTwoWeekLow": _num(p.get("w52_lwpr")), "fiftyTwoWeekHigh": _num(p.get("w52_hgpr"))}
+        for k, v in vals.items():
+            if v:
+                df.loc[m, k] = v
+        done += 1
+    return done, left, fails
+
+
 def kr_industry(info):
     """한투 종목 정보에서 거래소 업종 이름 고르기 (중분류 → 소분류 → 표준산업분류)."""
     for k in ("idx_bztp_mcls_cd_name", "idx_bztp_scls_cd_name", "std_idst_clsf_cd_name"):
@@ -179,6 +215,8 @@ def load_kr(markets):
     if left:
         note = f"한글 이름을 {n_ko}개 종목까지 받았습니다. 나머지는 영문 이름으로 보이고, 다시 열면 이어서 받습니다."
     q["name"] = q["name"].fillna(q["shortName"]).fillna(q["code"])
+    q["dividendYield"] = None              # Yahoo 국내 배당수익률은 특별배당을 연간으로 늘려 잡는 일이 있어 쓰지 않음
+    q["kis_per"], q["kis_pbr"] = None, None
     return q, errs, diag, note
 
 
@@ -224,8 +262,11 @@ def leaf_hover(r, kr):
         path += f" · {r['industry_en']}"
     lines = [f"<b>{html.escape(str(r['name']))}</b> ({code})", html.escape(path),
              f"현재가 {fmt_px(px, kr)}  " + _span(f"{chg:+.2f}%" if not pd.isna(chg) else "-", chg),
-             f"시가총액 {fmt_cap(r['marketCap'], kr)}",
-             f"PER {_x(r.get('trailingPE'))} · 예상 PER {_x(r.get('forwardPE'))} · PBR {_x(r.get('priceToBook'), 2)}"]
+             f"시가총액 {fmt_cap(r['marketCap'], kr)}" + (" (우선주 포함 회사 전체)" if kr else "")]
+    if kr and (_num(r.get("kis_per")) or _num(r.get("kis_pbr"))):
+        lines.append(f"PER {_x(r.get('kis_per'))} (직전 결산 연도) · PBR {_x(r.get('kis_pbr'), 2)} · 한투")
+    elif any(_num(r.get(k)) for k in ("trailingPE", "forwardPE", "priceToBook")):
+        lines.append(f"PER {_x(r.get('trailingPE'))} · 예상 PER {_x(r.get('forwardPE'))} · PBR {_x(r.get('priceToBook'), 2)}")
     if pos is not None:
         lines.append(f"52주 범위 {fmt_px(lo, kr)} ~ {fmt_px(hi, kr)} (위치 {pos:.0f}%)")
     if c52 is not None and not pd.isna(c52):
@@ -396,11 +437,15 @@ def _header(df, kr):
         card(c[3], "가장 약한 섹터", sec.idxmin(), f"{sec.min():+.2f}%", f"시세 시각 {_asof(df)} (한국시간)", delta_num=sec.min())
 
 
-def _render(df, errs, diag, note, kr, title_root, sources):
-    watch = [s for s, _ in DEFAULT]
+def _watch():
     raw = st.session_state.get("earn_tickers")
     if raw:
-        watch = [x.strip().upper() for x in raw.split(",") if x.strip()]
+        return [x.strip().upper() for x in raw.split(",") if x.strip()]
+    return [s for s, _ in DEFAULT]
+
+
+def _render(df, errs, diag, note, kr, title_root, sources):
+    watch = _watch()
     if note:
         st.info(note)
     if df.empty:
@@ -438,8 +483,13 @@ def render_kr():
                "코스피+코스닥": [("KSC", "코스피"), ("KOE", "코스닥")]}[pick]
     with st.spinner("국내 종목 시세와 업종을 모으는 중... (처음에는 30초 정도, 한글 이름은 일주일 동안 저장)"):
         df, errs, diag, note = load_kr(markets)
+        if not df.empty:
+            df = df.copy()
+            done, left, fails = kr_enrich(df, _watch())
+            diag.append({"자료": "한투 현재가 조회(PER·PBR·52주)", "받은 수": done,
+                         "오류": "; ".join(fails[:3]) + (f" · 남은 {left}개는 다음에 열 때 받음" if left else "")})
     _render(df, errs, diag, note, True, pick,
             f"출처: Yahoo Finance 종목 검색(현재가·등락·시가총액·PER·52주·한글 이름·업종, yfinance). "
             f"시가총액 {KR_MIN_CAP / 1e8:,.0f}억 원 이상, 코스피 상위 {KR_MAX['KSC']}개·코스닥 상위 {KR_MAX['KOE']}개, 우선주 제외. "
             "Yahoo 국내 시세는 20분가량 늦을 수 있습니다. 섹터·업종은 Yahoo(모닝스타) 분류입니다. "
-            "한투는 종목 하나씩만 조회돼 이 지도에는 쓰지 않고, 국내 종목 자세한 값은 4·6·8번 탭에서 한투로 봅니다.")
+            "PER·PBR·52주 범위는 Yahoo가 국내 종목에 주지 않아 관심 종목과 시가총액 상위 40개만 한국투자증권에서 받아 팝업에 보여 줍니다(6시간 저장).")
