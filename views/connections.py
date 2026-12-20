@@ -23,8 +23,9 @@ CHECKS = [
 def _run(name):
     if name == "SEC EDGAR(13F)":
         from sources import sec
+        from core.secrets import secret as _s
         nm, fl = sec.filings_13f(1067983, 1)
-        return f"{nm} 최신 13F: {fl[0]['period']} 분기, {fl[0]['filed']} 제출" if fl else f"{nm}: 13F 없음"
+        return ("(SEC_USER_AGENT 설정됨) " if _s("SEC_USER_AGENT") else "(SEC_USER_AGENT 없음) ") + f"{nm} 최신 13F: {fl[0]['period']} 분기, {fl[0]['filed']} 제출" if fl else f"{nm}: 13F 없음"
     """(결과, 확인한 내용)"""
     if name == "FRED":
         from sources.fred import fred_series

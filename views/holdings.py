@@ -167,10 +167,12 @@ def matrix_chart(df, symbols):
 def inst_detail(data, errs):
     opts = [cik for cik, _, _ in INSTITUTIONS if cik in data]
     if not opts:
-        if any("403" in e for e in errs.values()):
+        if any("403" in e for e in errs.values()) and "설정돼 있음" not in " ".join(errs.values()):
             st.warning("SEC가 이 서버의 13F 요청을 거절했습니다(403). SEC는 자동 조회에 이름과 연락처를 요구합니다. "
                        "Streamlit Cloud → Manage app → Settings → Secrets에 `SEC_USER_AGENT = \"이름 이메일주소\"` 한 줄을 넣으면 "
                        "그 값으로 요청합니다(값은 SEC에만 전달되고 화면에는 나오지 않습니다).")
+        elif errs:
+            st.warning("SEC가 13F 요청을 거절했습니다. 아래 진단의 오류 칸에 SEC가 보낸 안내가 있습니다.")
         else:
             st.caption("13F 자료를 불러오지 못했습니다.")
         return

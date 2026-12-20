@@ -2,6 +2,7 @@
 SEC는 자동 조회에 이름(연락처)을 담은 User-Agent를 요구합니다. Secrets에 SEC_USER_AGENT를 넣으면 그 값을 쓰고,
 없으면 일반 이름을 씁니다. 너무 자주 부르지 않도록 호출 사이 간격을 둡니다(초당 10회 제한)."""
 import json
+import re
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -31,7 +32,11 @@ def _get(url, timeout=20):
         r = requests.get(url, headers={"User-Agent": _ua(), "Accept-Encoding": "gzip, deflate"}, timeout=timeout)
         _LAST["t"] = time.time()
     if r.status_code == 403:
-        raise SecError("SEC가 요청을 거절함(403). Secrets에 SEC_USER_AGENT(이름과 연락처)를 넣으면 풀릴 수 있음")
+        txt = re.sub(r"<[^>]+>", " ", r.text)
+        txt = re.sub(r"\s+", " ", txt).strip()
+        hint = ("Secrets에 SEC_USER_AGENT(이름과 연락처)를 넣으면 풀릴 수 있음" if not secret("SEC_USER_AGENT")
+                else "SEC_USER_AGENT는 설정돼 있음")
+        raise SecError(f"SEC가 요청을 거절함(403). {hint} · SEC 안내: {txt[:160]}")
     r.raise_for_status()
     return r.text
 
