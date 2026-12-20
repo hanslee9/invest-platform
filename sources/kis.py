@@ -1,0 +1,84 @@
+"""한국투자증권 Open API — 조회(시세·투자의견·추정실적·투자자별 매매동향)만 씀. 주문·계좌 API는 쓰지 않음.
+Secrets: KIS_APP_KEY, KIS_APP_SECRET"""
+import json
+import threading
+import time
+
+import requests
+
+from core.secrets import secret
+
+BASE = "https://openapi.koreainvestment.com:9443"
+_ALLOWED = "/uapi/domestic-stock/v1/quotations/"      # 조회용 주소만 허용
+_TOKEN = {"value": None, "exp": 0.0}
+_LOCK = threading.Lock()
+
+
+class KisError(RuntimeError):
+    pass
+
+
+def available():
+    return bool(secret("KIS_APP_KEY") and secret("KIS_APP_SECRET"))
+
+
+def _token():
+    with _LOCK:
+        if _TOKEN["value"] and time.time() < _TOKEN["exp"] - 600:
+            return _TOKEN["value"]
+        r = requests.post(f"{BASE}/oauth2/tokenP", timeout=10,
+                          headers={"content-type": "application/json"},
+                          data=json.dumps({"grant_type": "client_credentials",
+                                           "appkey": secret("KIS_APP_KEY"), "appsecret": secret("KIS_APP_SECRET")}))
+        try:
+            body = r.json()
+        except ValueError:
+            raise KisError(f"토큰 발급 실패 (HTTP {r.status_code})")
+        if "access_token" not in body:
+            raise KisError(f"토큰 발급 실패: {body.get('error_description') or body.get('msg1') or r.status_code}")
+        _TOKEN["value"] = body["access_token"]
+        _TOKEN["exp"] = time.time() + float(body.get("expires_in", 86400))
+        return _TOKEN["value"]
+
+
+def get(path, tr_id, params):
+    if not path.startswith(_ALLOWED):
+        raise KisError("조회용이 아닌 주소는 쓰지 않습니다")
+    headers = {"content-type": "application/json; charset=utf-8", "authorization": f"Bearer {_token()}",
+               "appkey": secret("KIS_APP_KEY"), "appsecret": secret("KIS_APP_SECRET"),
+               "tr_id": tr_id, "custtype": "P"}
+    r = requests.get(BASE + path, headers=headers, params=params, timeout=10)
+    try:
+        body = r.json()
+    except ValueError:
+        raise KisError(f"응답을 읽지 못함 (HTTP {r.status_code})")
+    if str(body.get("rt_cd")) != "0":
+        raise KisError(f"{body.get('msg_cd', '')} {body.get('msg1', '')}".strip() or f"HTTP {r.status_code}")
+    return body
+
+
+def price(code):
+    b = get(_ALLOWED + "inquire-price", "FHKST01010100", {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
+    return b.get("output", {})
+
+
+def invest_opinion(code, start, end):
+    """종목 투자의견 (start, end: YYYYMMDD)."""
+    b = get(_ALLOWED + "invest-opinion", "FHKST663300C0",
+            {"FID_COND_MRKT_DIV_CODE": "J", "FID_COND_SCR_DIV_CODE": "16633", "FID_INPUT_ISCD": code,
+             "FID_INPUT_DATE_1": start, "FID_INPUT_DATE_2": end})
+    out = b.get("output", [])
+    return out if isinstance(out, list) else [out]
+
+
+def estimate_perform(code):
+    """종목 추정실적. output1~4를 그대로 돌려줌."""
+    b = get(_ALLOWED + "estimate-perform", "HHKST668300C0", {"SHT_CD": code})
+    return {k: b.get(k) for k in ("output1", "output2", "output3", "output4")}
+
+
+def investor(code):
+    """투자자별 매매동향(최근 30영업일 안팎)."""
+    b = get(_ALLOWED + "inquire-investor", "FHKST01010900", {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
+    out = b.get("output", [])
+    return out if isinstance(out, list) else [out]

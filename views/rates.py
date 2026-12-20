@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from config.rates_series import ECOS, FRED, KR_CURVE, US_CURVE
+from core.secrets import scrub
 from core.ui import card, line_chart, memo_box, show_table
 from sources.ecos import ecos_key, ecos_series
 from sources.fred import fred_series
@@ -45,7 +46,7 @@ def load(years):
         try:
             return name, _get(kind, code, start), None, time.time() - t0
         except Exception as e:
-            return name, pd.Series(dtype=float, index=pd.DatetimeIndex([])), f"{type(e).__name__}: {str(e)[:100]}", time.time() - t0
+            return name, pd.Series(dtype=float, index=pd.DatetimeIndex([])), f"{type(e).__name__}: {scrub(e)[:100]}", time.time() - t0
 
     d, errors, timing = {}, {}, {}
     with ThreadPoolExecutor(max_workers=8) as ex:

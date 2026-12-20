@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-20.4b"
+APP_VERSION = "2026-12-20.kr1"
 
 
 def _reload_changed_modules():
@@ -28,7 +28,7 @@ def _reload_changed_modules():
 
 _reload_changed_modules()
 
-from views import calendar, earnings, macro, rates
+from views import calendar, connections, earnings, macro, rates
 from views.placeholder import make
 
 st.set_page_config(page_title="투자 정보 플랫폼", page_icon="📊", layout="wide")
@@ -99,5 +99,6 @@ for num, name, icon, body in CATEGORIES:
 
     cat_pages.append(st.Page(_wrap, title=f"{num}. {name}", icon=icon, url_path=f"c{num}"))
 pages["카테고리"] = cat_pages
+pages["설정"] = [st.Page(connections.render, title="자료 연결 점검", icon="⚙️", url_path="connections")]
 
 st.navigation(pages).run()

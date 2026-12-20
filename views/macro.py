@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from config.macro_indicators import INDICATORS, KPI_KR, KPI_US, SOURCE_LINKS
+from core.secrets import scrub
 from core.ui import bar_chart, fmt_value, kpi_card, line_chart, memo_box, style_neg, show_table
 from sources.fred import fred_series
 from sources.oecd import oecd_series
@@ -65,7 +66,7 @@ def load(years: int):
             return ind, transform(ind, _raw(ind, start)), None, time.time() - t0
         except Exception as e:
             return ind, pd.Series(dtype=float, name=ind["name"], index=pd.DatetimeIndex([])), \
-                f"{type(e).__name__}: {str(e)[:120]}", time.time() - t0
+                f"{type(e).__name__}: {scrub(e)[:120]}", time.time() - t0
 
     data, errors, timing = {}, {}, {}
     with ThreadPoolExecutor(max_workers=8) as ex:

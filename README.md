@@ -30,6 +30,11 @@ views/calendar.py         3번 경제 캘린더 화면
 config/calendar_events.py 일정표 (매년 새 일정을 여기에 넣음, 확인 출처 기록)
 views/earnings.py         4번 실적·컨센서스 화면
 config/watchlist.py       관심 종목 기본값 (화면에서도 바꿀 수 있음)
+sources/kis.py            한국투자증권 Open API (조회 전용)
+sources/dart.py           OpenDART
+sources/kosis.py, krx.py  KOSIS, KRX (연결 점검, 이후 카테고리에서 사용)
+core/secrets.py           Secrets 읽기, 오류 문장에서 키 값 가리기
+views/connections.py      자료 연결 점검 화면
 sources/yahoo.py          Yahoo Finance (yfinance) 실적·예상치·손익계산서·투자의견·목표주가
 config/guidance.py        회사 가이던스 (실적 발표 뒤 직접 확인해 추가)
 ```
@@ -49,7 +54,13 @@ config/guidance.py        회사 가이던스 (실적 발표 뒤 직접 확인�
 - 둘 다 Streamlit Cloud(해외 서버)에서 접속됩니다. 한국은행 ECOS는 해외 서버에서 막히는 경우가 많아 1번에서는 쓰지 않습니다.
 
 ## 선택 설정 (Streamlit Cloud → Manage app → Settings → Secrets)
+앱 왼쪽 메뉴 '설정 → 자료 연결 점검'에서 키가 들어 있는지와 실제 응답 여부를 확인할 수 있습니다(키 값은 보이지 않음).
 ```
+KIS_APP_KEY = "한국투자증권 앱키"        # 국내 종목 시세·투자의견·추정실적·수급 (조회만 사용, 주문·계좌 API는 쓰지 않음)
+KIS_APP_SECRET = "한국투자증권 앱시크릿"
+DART_API_KEY = "OpenDART 인증키"         # 국내 종목 분기 실적·공시
+KOSIS_API_KEY = "KOSIS 인증키"
+KRX_API_KEY = "KRX Open API 인증키"
 FRED_API_KEY = "FRED 키"      # 없어도 됨. 있으면 FRED 공식 API 사용
 APP_PASSWORD = "비밀번호"      # 넣으면 접속 시 비밀번호를 물음
 ECOS_API_KEY = "ECOS 키"      # 선택. 로컬 실행 시 한국 국고채 일별 곡선. 클라우드에서는 대부분 막힘

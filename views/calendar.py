@@ -9,6 +9,7 @@ import streamlit as st
 
 from config.calendar_events import (BOK, FOMC, FRED_RELEASE_MAP, KINDS, KR_MONTHLY_FIRST, KR_SCHEDULE,
                                     SCHEDULE_END, SOURCES, US_SCHEDULE)
+from core.secrets import scrub
 from core.ui import PALETTE, card, fmt_value, memo_box, show_table
 from sources.fred import _key as fred_key, fred_release_dates
 from views import macro, rates
@@ -49,7 +50,7 @@ def _fred_supplement(start: date, end: date):
     try:
         rows = fred_release_dates(start.isoformat(), end.isoformat())
     except Exception as e:
-        return [], f"{type(e).__name__}: {str(e)[:100]}"
+        return [], f"{type(e).__name__}: {scrub(e)[:100]}"
     out = [(FRED_RELEASE_MAP[r["name"]], r["date"]) for r in rows if r["name"] in FRED_RELEASE_MAP and r["date"]]
     _CACHE[key] = (time.time(), out)
     return out, None

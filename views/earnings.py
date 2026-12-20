@@ -9,6 +9,7 @@ import streamlit as st
 
 from config.guidance import GUIDANCE
 from config.watchlist import DEFAULT, NAMES
+from core.secrets import scrub
 from core.ui import NEG, bar_chart, card, line_chart, memo_box, show_table
 from sources.yahoo import PARTS, _num, earnings_bundle, empty_bundle
 
@@ -41,7 +42,7 @@ def load(symbols):
         try:
             b = _get(sym)
         except Exception as e:
-            b = empty_bundle(sym, [f"{type(e).__name__}: {str(e)[:100]}"] * len(PARTS))
+            b = empty_bundle(sym, [f"{type(e).__name__}: {scrub(e)[:100]}"] * len(PARTS))
         return sym, b, round(time.time() - t0, 1)
 
     data, timing = {}, {}
@@ -252,7 +253,8 @@ def schedule(data, today):
 
 def compare_table(sym, b):
     """한 종목의 매출·매출총이익·EPS를 가이던스·컨센서스·실적으로 비교."""
-    inc, h = income(b), history(b)
+    inc_kr = income_kr(sym)
+    inc, h = (inc_kr if inc_kr is not None and not inc_kr.empty else income(b)), history(b)
     last_q = inc.index[-1] if not inc.empty else (h.index[-1] if not h.empty else None)
     if last_q is None:
         st.caption("이 종목의 분기 실적을 받지 못했습니다.")
@@ -329,14 +331,23 @@ def compare_table(sym, b):
             notes.append(f"[{g['source'][0]}]({g['source'][1]})")
     st.caption(("가이던스 출처: " + " · ".join(notes) + " · ") if notes else
                "이 종목은 등록된 회사 가이던스가 없습니다(config/guidance.py에 추가 가능) · ")
-    st.caption("매출·매출총이익 실적은 회사 손익계산서(GAAP), EPS는 컨센서스와 같은 기준(대개 조정 EPS)으로 Yahoo Finance 자료 · "
+    st.caption(("매출·매출총이익 실적은 OpenDART 분기보고서(연결) · " if inc_kr is not None and not inc_kr.empty else
+                "매출·매출총이익 실적은 회사 손익계산서(GAAP, Yahoo Finance) · ")
+               + "EPS는 컨센서스와 같은 기준(대개 조정 EPS)으로 Yahoo Finance 자료 · "
                "지난 분기 매출·매출총이익 컨센서스는 무료로 받을 수 있는 곳이 없어 비워 둠")
+    if kr_code(sym):
+        est = kis_estimate_table(sym)
+        if est is not None:
+            with st.expander(f"{name_of(sym)} 한국투자증권 추정실적(컨센서스) 원자료"):
+                show_table(est)
+                st.caption("출처: 한국투자증권 Open API 종목추정실적(조회 전용) · 항목·단위는 한투 원자료 그대로")
 
 
 def overview(data):
     rows = []
     for s, b in data.items():
-        inc, h = income(b), history(b)
+        ik = income_kr(s)
+        inc, h = (ik if ik is not None and not ik.empty else income(b)), history(b)
         last = inc.iloc[-1] if not inc.empty else None
         yoy = None
         if last is not None:
@@ -448,7 +459,18 @@ def analysts(data, pick):
         cur, mean = _num(t.get("current")), _num(t.get("mean"))
         lo, hi = _num(t.get("low")), _num(t.get("high"))
         up, dn = grade_moves(b)
-        rows.append({"종목": name_of(s),
+        ks, _ = kis_opinion_summary(s) if kr_code(s) else (None, None)
+        if ks:
+            tot = ks["건수"] or 1
+            rows.append({"종목": name_of(s), "출처": "한투(90일)", "의견 수": f"{ks['건수']}건",
+                         "매수(강력매수 포함)": f"{ks['매수'] / tot * 100:.0f}%", "보유": f"{ks['보유'] / tot * 100:.0f}%",
+                         "매도(강력매도 포함)": f"{ks['매도'] / tot * 100:.0f}%",
+                         "현재가": fmt_price(ks["현재가"], s), "평균 목표주가": fmt_price(ks["평균 목표가"], s),
+                         "목표가 대비 여력": _pct(None if not ks["현재가"] or not ks["평균 목표가"] else (ks["평균 목표가"] / ks["현재가"] - 1) * 100),
+                         "목표가 범위": f"{fmt_price(ks['최저'], s)} ~ {fmt_price(ks['최고'], s)}" if ks["최저"] else "-",
+                         "90일 상향/하향": "-"})
+            continue
+        rows.append({"종목": name_of(s), "출처": "Yahoo",
                      "의견 수": "-" if not r else f"{r['합계']}명",
                      "매수(강력매수 포함)": "-" if not r or not r["합계"] else f"{(r['강력매수'] + r['매수']) / r['합계'] * 100:.0f}%",
                      "보유": "-" if not r or not r["합계"] else f"{r['보유'] / r['합계'] * 100:.0f}%",
@@ -459,13 +481,26 @@ def analysts(data, pick):
                      "90일 상향/하향": "-" if up is None else f"{up} / {dn}"})
     show_table(pd.DataFrame(rows))
     odd = [name_of(s) for s, b in data.items()
-           if _num((b.get("targets") or {}).get("low")) and _num((b.get("targets") or {}).get("current"))
+           if not (kr_code(s) and kis_opinion_summary(s)[0]) and _num((b.get("targets") or {}).get("low")) and _num((b.get("targets") or {}).get("current"))
            and _num(b["targets"]["low"]) > _num(b["targets"]["current"]) * 1.1]
     if odd:
         st.caption("⚠️ " + ", ".join(odd) + ": 목표가 최저치도 현재가보다 10% 넘게 높습니다. "
                    "Yahoo의 목표주가가 오래됐거나 기준이 다를 수 있어 참고만 하세요(한국 종목에서 자주 보임).")
 
     b = data[pick]
+    ks, kt = kis_opinion_summary(pick) if kr_code(pick) else (None, None)
+    if ks:
+        from core.ui import red_neg
+        txt = (f"**{name_of(pick)}** 최근 90일 한국투자증권에 모인 투자의견 {ks['건수']}건 중 매수 {ks['매수']}건, "
+               f"보유·중립 {ks['보유']}건, 매도 {ks['매도']}건입니다.")
+        if ks["평균 목표가"] and ks["현재가"]:
+            txt += (f" 목표가 평균({fmt_price(ks['평균 목표가'], pick)})은 현재가 {fmt_price(ks['현재가'], pick)}보다 "
+                    f"{(ks['평균 목표가'] / ks['현재가'] - 1) * 100:+.1f}%이고, 범위는 {fmt_price(ks['최저'], pick)}~{fmt_price(ks['최고'], pick)}입니다.")
+        st.markdown(red_neg(txt).replace("~", "\\~"))
+        st.caption(f"{name_of(pick)} 최근 투자의견 (한국투자증권 Open API 종목투자의견, 조회 전용)")
+        show_table(kt.head(15))
+        st.caption("같은 증권사가 여러 번 낸 의견도 각각 한 건으로 셉니다(원자료에 증권사 이름이 없음).")
+        return
     r, t = rec_counts(b), b.get("targets") or {}
     if r and r["합계"]:
         cur, mean, lo, hi = (_num(t.get(k)) for k in ("current", "mean", "low", "high"))
@@ -522,6 +557,154 @@ def analysts(data, pick):
     st.caption(f"출처: Yahoo Finance 애널리스트 집계(투자의견 분포, 목표주가, 증권사 의견 변경 이력) · "
                f"[{name_of(pick)} 분석 페이지](https://finance.yahoo.com/quote/{pick}/analysis/) · "
                "의견 분포는 Yahoo가 모은 증권사 의견의 단순 집계이며, 증권사마다 기준과 갱신 시점이 다릅니다")
+
+
+# ─────────────────────────────────────────────
+# 국내 종목 보완 (한국투자증권 조회 API, OpenDART) — 키가 있을 때만
+# ─────────────────────────────────────────────
+_KR = {}
+
+
+def kr_code(sym):
+    return sym.split(".")[0] if is_krw(sym) else None
+
+
+def kr_data(sym):
+    """국내 종목의 한투·DART 자료 (6시간 저장). 키가 없으면 빈 dict."""
+    from sources import dart, kis
+    code = kr_code(sym)
+    if not code or not (kis.available() or dart.available()):
+        return {}
+    hit = _KR.get(sym)
+    if hit and time.time() - hit[0] < hit[2]:
+        return hit[1]
+    out, errs = {}, []
+    today = date.today()
+    if kis.available():
+        for key, fn in [("price", lambda: kis.price(code)),
+                        ("opinions", lambda: kis.invest_opinion(code, (today - timedelta(days=90)).strftime("%Y%m%d"),
+                                                                today.strftime("%Y%m%d"))),
+                        ("estimate", lambda: kis.estimate_perform(code)),
+                        ("investor", lambda: kis.investor(code))]:
+            try:
+                out[key] = fn()
+            except Exception as e:
+                errs.append(f"한투 {key}: {scrub(e)[:100]}")
+    if dart.available():
+        try:
+            out["dart"] = dart.recent_quarters(code, today)
+        except Exception as e:
+            errs.append(f"DART: {scrub(e)[:100]}")
+    out["errors"] = errs
+    _KR[sym] = (time.time(), out, _TTL if len(out) > 1 else 300)   # 실패만 있으면 5분 뒤 다시 시도
+    return out
+
+
+def income_kr(sym):
+    """DART 분기 손익을 income()과 같은 모양으로."""
+    k = kr_data(sym)
+    rows = k.get("dart") or []
+    if not rows:
+        return None
+    idx, data = [], []
+    for ym, q in rows:
+        y, m = map(int, ym.split("-"))
+        idx.append(pd.Timestamp(y, m, 1) + pd.offsets.MonthEnd(0))
+        data.append({"매출": q.get("매출"), "매출총이익": q.get("매출총이익"), "GAAP EPS": None})
+    df = pd.DataFrame(data, index=idx).sort_index()
+    df["매출총이익률"] = df["매출총이익"] / df["매출"] * 100
+    return df
+
+
+def _f(v):
+    try:
+        return float(str(v).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+BUY_WORDS = ("매수", "BUY", "OUTPERFORM", "OVERWEIGHT", "STRONG", "ADD", "ACCUMULATE")
+SELL_WORDS = ("매도", "SELL", "UNDERPERFORM", "UNDERWEIGHT", "REDUCE")
+
+
+def opinion_class(text):
+    t = str(text).upper().replace(" ", "")
+    if any(w in t for w in SELL_WORDS):
+        return "매도"
+    if any(w in t for w in BUY_WORDS):
+        return "매수"
+    return "보유·중립"
+
+
+def kis_opinion_summary(sym):
+    """한투 투자의견 90일: (요약 dict, 표 DataFrame) 또는 (None, None)."""
+    k = kr_data(sym)
+    ops = k.get("opinions")
+    if not ops:
+        return None, None
+    df = pd.DataFrame(ops)
+    if df.empty or "invt_opnn" not in df.columns:
+        return None, None
+    df["분류"] = df["invt_opnn"].map(opinion_class)
+    tgt = pd.to_numeric(df.get("hts_goal_prc"), errors="coerce")
+    tgt = tgt[tgt > 0]
+    cur = _f((k.get("price") or {}).get("stck_prpr"))
+    summ = {"건수": len(df), "매수": int((df["분류"] == "매수").sum()), "보유": int((df["분류"] == "보유·중립").sum()),
+            "매도": int((df["분류"] == "매도").sum()), "평균 목표가": tgt.mean() if len(tgt) else None,
+            "최저": tgt.min() if len(tgt) else None, "최고": tgt.max() if len(tgt) else None, "현재가": cur}
+    table = pd.DataFrame({
+        "날짜": pd.to_datetime(df.get("stck_bsop_date"), format="%Y%m%d", errors="coerce").dt.strftime("%Y-%m-%d"),
+        "투자의견": df["invt_opnn"], "직전 의견": df.get("rgbf_invt_opnn", ""),
+        "목표가": [fmt_price(_f(v), sym) if _f(v) else "-" for v in df.get("hts_goal_prc", [None] * len(df))],
+        "괴리율": [_pct(_f(v)) for v in df.get("dprt", [None] * len(df))]})
+    return summ, table
+
+
+def kis_estimate_table(sym):
+    """한투 추정실적 원자료를 표로 (항목 × 결산년월)."""
+    est = kr_data(sym).get("estimate") or {}
+    heads = [str(x.get("dt", "")) for x in (est.get("output4") or []) if isinstance(x, dict)]
+    frames = []
+    for part, label in (("output2", "손익"), ("output3", "투자지표")):
+        rows = est.get(part) or []
+        for i, r in enumerate(rows if isinstance(rows, list) else [rows]):
+            vals = [r.get(f"data{j}") for j in range(1, 6)]
+            frames.append([label, r.get("item_kor_nm") or r.get("dt") or f"{label} {i + 1}"] + vals)
+    if not frames:
+        return None
+    cols = ["구분", "항목"] + (heads[:5] + [f"기간{j}" for j in range(len(heads) + 1, 6)] if heads else [f"기간{j}" for j in range(1, 6)])
+    return pd.DataFrame(frames, columns=cols[:7])
+
+
+def supply_demand(sym):
+    rows = kr_data(sym).get("investor") or []
+    if not rows:
+        st.caption("한국투자증권 수급 자료가 없습니다(키가 없거나 응답 없음).")
+        return
+    df = pd.DataFrame(rows)
+    df["날짜"] = pd.to_datetime(df["stck_bsop_date"], format="%Y%m%d", errors="coerce")
+    df = df.dropna(subset=["날짜"]).sort_values("날짜")
+    cols = {"frgn_ntby_tr_pbmn": "외국인", "orgn_ntby_tr_pbmn": "기관", "prsn_ntby_tr_pbmn": "개인"}
+    for c in cols:
+        df[c] = pd.to_numeric(df.get(c), errors="coerce") / 100      # 백만원 → 억원
+    sums = []
+    for n in (5, 20):
+        last = df.tail(n)
+        sums.append({"기간": f"최근 {n}거래일"} | {ko: f"{last[c].sum():+,.0f}억 원" for c, ko in cols.items()})
+    show_table(pd.DataFrame(sums))
+    long = df.melt(id_vars="날짜", value_vars=list(cols), var_name="주체", value_name="순매수(억원)")
+    long["주체"] = long["주체"].map(cols)
+    hover = alt.selection_point(on="pointerover", fields=["날짜"], nearest=True, empty=False, clear="pointerout")
+    ch = alt.Chart(long).mark_bar().encode(
+        x=alt.X("날짜:T", title=None), y=alt.Y("순매수(억원):Q", title="순매수(억 원)"),
+        xOffset="주체:N",
+        color=alt.Color("주체:N", scale=alt.Scale(domain=["외국인", "기관", "개인"], range=["#0d7680", "#c05a00", "#9e9e9e"]),
+                        legend=alt.Legend(orient="bottom", title=None)),
+        opacity=alt.condition(hover, alt.value(1), alt.value(0.75)),
+        tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "주체:N", alt.Tooltip("순매수(억원):Q", format=",.0f")],
+    ).add_params(hover).properties(height=230)
+    st.altair_chart(ch, width="stretch")
+    st.caption("출처: 한국투자증권 Open API(투자자별 매매동향, 조회 전용) · 순매수 거래대금, 마이너스는 순매도")
 
 
 # ─────────────────────────────────────────────
@@ -619,8 +802,13 @@ def render():
     st.markdown("**⑤ 애널리스트 의견 종합** · 투자의견 분포, 목표주가, 최근 의견 변경")
     analysts(data, pick)
 
+    if kr_code(pick):
+        st.markdown("---")
+        st.markdown(f"**⑥ {name_of(pick)} 수급** · 외국인·기관·개인 순매수 (국내 종목)")
+        supply_demand(pick)
+
     st.markdown("---")
-    st.markdown("**⑥ 자동 메모** · 정해 둔 기준에 걸린 것만")
+    st.markdown("**⑦ 자동 메모** · 정해 둔 기준에 걸린 것만")
     memo_box(memo(data, today), RULES)
 
     bad = [s for s, b in data.items() if failed(b)]
@@ -629,6 +817,7 @@ def render():
     with st.expander("진단 (종목별 소요 시간·오류)"):
         show_table(pd.DataFrame([{"종목": name_of(s), "코드": s, "받는 데 걸린 시간(초)": timing[s],
                                   "과거 실적 분기 수": len(history(b)), "손익계산서 분기 수": len(income(b)),
-                                  "오류": " / ".join(b["errors"])} for s, b in data.items()]))
+                                  "오류": " / ".join(b["errors"] + (kr_data(s).get("errors", []) if kr_code(s) else []))}
+                                 for s, b in data.items()]))
     st.caption("출처: Yahoo Finance(컨센서스·실적·손익계산서·투자의견·목표주가, yfinance로 받음) · 회사 가이던스는 회사 발표문에서 직접 확인해 넣음 · "
                "자료는 6시간 동안 저장해 두고 씁니다 · 한국 종목은 예상치가 비어 있을 수 있습니다")
