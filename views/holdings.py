@@ -167,7 +167,12 @@ def matrix_chart(df, symbols):
 def inst_detail(data, errs):
     opts = [cik for cik, _, _ in INSTITUTIONS if cik in data]
     if not opts:
-        st.caption("13F 자료를 불러오지 못했습니다.")
+        if any("403" in e for e in errs.values()):
+            st.warning("SEC가 이 서버의 13F 요청을 거절했습니다(403). SEC는 자동 조회에 이름과 연락처를 요구합니다. "
+                       "Streamlit Cloud → Manage app → Settings → Secrets에 `SEC_USER_AGENT = \"이름 이메일주소\"` 한 줄을 넣으면 "
+                       "그 값으로 요청합니다(값은 SEC에만 전달되고 화면에는 나오지 않습니다).")
+        else:
+            st.caption("13F 자료를 불러오지 못했습니다.")
         return
     cik = st.selectbox("기관", opts, format_func=lambda c: f"{INST[c][0]} ({INST[c][1]})", key="hold_inst")
     d = data[cik]
@@ -307,7 +312,8 @@ def kr_section(symbols):
                 opacity=alt.condition(hover, alt.value(1), alt.value(0)),
                 tooltip=["종목", "주체", alt.Tooltip("날짜:T", format="%Y-%m-%d"),
                          alt.Tooltip("누적 순매수(억 원):Q", format="+,.0f")]).add_params(hover)
-            zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#7a7a7a", strokeDash=[3, 3]).encode(y="y:Q")
+            zero = alt.Chart(pd.DataFrame({"누적 순매수(억 원)": [0]})).mark_rule(color="#7a7a7a", strokeDash=[3, 3]).encode(
+                y="누적 순매수(억 원):Q")
             with col:
                 st.markdown(f"**{n}**")
                 st.altair_chart(alt.layer(zero, base.mark_line(), pt).properties(height=240), width="stretch")
