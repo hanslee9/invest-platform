@@ -8,8 +8,8 @@
 ## 1. 한눈에 보기
 
 - **목적:** 무료 공개 자료로 블룸버그 핵심 기능을 대신하는 개인용 대시보드.
-- **구성:** 8개 카테고리 탭 + 자료 연결 점검 화면. 파이썬 약 5,100줄.
-- **기술:** Streamlit(화면), Altair(차트), pandas, requests, yfinance. Streamlit Community Cloud에서 실행.
+- **구성:** 10개 카테고리 탭 + 자료 연결 점검 화면. 파이썬 약 5,700줄.
+- **기술:** Streamlit(화면), Altair(차트), Plotly(시장 지도), pandas, requests, yfinance, lxml(위키백과 표). Streamlit Community Cloud에서 실행.
 - **공통 표시 규칙 (모든 탭)**
   - 마이너스 숫자는 붉은 글씨 (카드·표·메모 문장).
   - 코드 대신 알아보기 쉬운 이름 (진단 표에만 원래 코드 병기).
@@ -19,7 +19,7 @@
 
 ---
 
-## 2. 8개 탭
+## 2. 10개 탭
 
 | 번호 | 탭 | 파일 | 주요 내용 | 자료원 |
 |---|---|---|---|---|
@@ -31,6 +31,8 @@
 | 6 | 기관 보유 | `views/holdings.py` | 대표 기관 13F 분기 변화(보류), 관심 종목 기관 보유(Yahoo), 국내 외국인 보유·수급 | SEC EDGAR(차단), Yahoo, 한투 |
 | 7 | 헤드라인 뉴스 | `views/news.py` | 주제별 헤드라인 수, 출처별 최신 헤드라인, 관심 종목 뉴스(주의 낱말 표시) | 언론사 RSS, Google 뉴스 RSS, yfinance 뉴스, 한투 뉴스 제목 |
 | 8 | 관심종목 | `views/watch.py` | 기간별 등락표, 등락 지도, 지수 대비 수익률, 종목 하나 자세히(4~7번 핵심 수치) | Yahoo 일별 가격, 한투(국내 현재가) |
+| 9 | 미국 시장 지도 | `views/market_map.py` (`render_us`) | Finviz Map 형식: GICS 섹터 → 세부업종 → 종목 상자, 크기=시가총액, 색=1일/52주 등락, 마우스 팝업(현재가·시가총액·PER·PBR·52주·애널리스트·배당), 섹터 요약, 많이 오른/내린 종목 | Yahoo 종목 검색(yfinance screen), 위키백과 S&P 500 구성 |
+| 10 | 한국 시장 지도 | `views/market_map.py` (`render_kr`) | 코스피·코스닥 섹터 → 종목 상자, 한글 이름, 팝업에 PER·PBR·52주(한투) | Yahoo 종목 검색·검색(한국어), 한투(관심 종목·상위 40개) |
 | 설정 | 자료 연결 점검 | `views/connections.py` | 키가 들어 있는지, 실제로 응답하는지 확인(키 값은 보이지 않음) | 전체 |
 
 관심 종목은 4번에서 바꾸면 같은 접속 안에서 5~8번이 그 목록을 이어받습니다. 기본값은 `config/watchlist.py`.
@@ -41,7 +43,7 @@
 
 ```
 app.py                     메뉴(8개 탭 + 설정), 홈 화면, 바뀐 모듈 다시 읽기(_reload_changed_modules)
-requirements.txt           streamlit, pandas, requests, altair, tzdata, yfinance
+requirements.txt           streamlit, pandas, requests, altair, tzdata, yfinance, plotly, lxml
 .streamlit/config.toml     화면 설정
 
 core/                      모든 탭이 같이 쓰는 부분
@@ -55,6 +57,7 @@ sources/                   자료원별 접속 코드 (화면 코드는 없음)
   yahoo.py                 yfinance: 실적·예상치·의견·목표가·요약 정보·기관 보유·일별 가격
   sec.py                   SEC EDGAR 13F
   news.py                  RSS 읽기(RSS 2.0·Atom), Yahoo 종목 뉴스, 한투 뉴스 제목
+  sp500.py                 위키백과 S&P 500 구성 종목과 GICS 섹터·세부업종
 
 config/                    바꿀 일이 있는 목록·설정 (코드를 몰라도 여기만 고치면 됨)
   watchlist.py             관심 종목 기본값과 한글 이름
@@ -65,6 +68,7 @@ config/                    바꿀 일이 있는 목록·설정 (코드를 몰라
   institutions.py          6번 대표 기관(CIK)과 종목 CUSIP
   news_feeds.py            7번 RSS 주소, 주제 낱말, 주의 낱말
   benchmarks.py            8번 비교 지수
+  market_map.py            9·10번 섹터 한글 이름, 색 범위, 종목 수·시가총액 하한
 
 views/                     탭 화면 (탭 하나 = 파일 하나, render() 함수)
   macro.py rates.py calendar.py earnings.py valuation.py holdings.py news.py watch.py
@@ -93,7 +97,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 | `SEC_USER_AGENT` | SEC EDGAR 요청 머리글(이름·연락처) | 6번 13F | SEC가 거절 |
 | `APP_PASSWORD` | (앱 자체) | 접속 비밀번호 | 비밀번호 없이 열림 |
 
-키가 필요 없는 자료원: Yahoo(yfinance), OECD, SEC EDGAR, 언론사·Google 뉴스 RSS.
+키가 필요 없는 자료원: Yahoo(yfinance), OECD, SEC EDGAR, 언론사·Google 뉴스 RSS, 위키백과.
 
 **한국투자증권 사용 범위:** 조회 전용. `sources/kis.py`가 `/uapi/domestic-stock/v1/quotations/`와 `/finance/` 주소만 허용하고 주문·계좌 API는 부르지 않습니다.
 쓰는 조회: 현재가(FHKST01010100), 투자자별 매매(FHKST01010900), 투자의견(FHKST663300C0), 추정실적(HHKST668300C0), 뉴스 제목(FHKST01011800), 손익계산서(FHKST66430200, 현재 거절됨).
@@ -115,6 +119,10 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 | Yahoo | 가끔 빈 자료를 오류 없이 줌 | 빈 결과는 10분만 저장하고 다시 시도 |
 | 뉴스 주제 분류 | 제목 낱말로만 나눔(본문 안 읽음). 관용구가 잘못 걸릴 수 있음 | `config/news_feeds.py`에서 낱말 조정 |
 | 미국 가격 | 실시간 아님(최근 거래일 종가) | - |
+| 시장 지도 시세 | Yahoo 시세는 15~20분 늦을 수 있음 | 장이 닫히면 마지막 종가 |
+| 시장 지도 시가총액 | Yahoo는 주식 종류가 여럿이면 회사 전체 시가총액을 각 종류에 붙임 | 국내 우선주 제외, 미국 GOOGL·GOOG 같은 경우 하나만 표시 |
+| 한국 지도 PER·PBR·52주 | Yahoo가 국내 종목에는 묶음으로 주지 않음 | 관심 종목과 시가총액 상위 40개만 한투에서 받아 팝업에 표시(직전 결산 연도 PER) |
+| 한국 지도 배당수익률 | Yahoo가 특별배당을 연간으로 늘려 잡음(예: 삼성전자 10.58%) | 표시하지 않음 |
 
 ---
 
@@ -127,6 +135,10 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 | 밸류에이션 요약 정보 | 6시간 | 10분 |
 | 13F | 12시간 | 10분 |
 | 뉴스, 일별 가격 | 15분 | 5분 |
+| 시장 지도 시세(Yahoo 종목 검색) | 10분 | 5분 |
+| S&P 500 구성 | 24시간 | 5분 |
+| 국내 한글 이름(Yahoo 검색) | 7일 | 30분 |
+| 국내 PER·PBR·52주(한투) | 6시간 | 30분 |
 
 ---
 
@@ -138,6 +150,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 - **가이던스:** 실적 발표 뒤 `config/guidance.py`에 회사 발표값 입력.
 - **뉴스 출처·주제:** `config/news_feeds.py`의 `FEEDS`(구분, 이름, 주소), `TOPICS`, `ALERT_WORDS` 수정. 안 되는 출처는 7번 진단 표에 이유가 나옴.
 - **비교 지수:** `config/benchmarks.py`.
+- **시장 지도:** 색 범위(±3%, ±50%), 국내 종목 수·시가총액 하한은 `config/market_map.py`.
 - **대표 기관(13F):** `config/institutions.py`에 이름과 SEC CIK 추가.
 - **새 탭 추가:**
   1. `views/새파일.py`에 `render()` 함수 작성 (공통 화면 조각은 `core/ui.py`의 `card`, `line_chart`, `show_table`, `memo_box`).

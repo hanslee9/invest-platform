@@ -428,6 +428,7 @@ def _header(df, kr):
     n = df["regularMarketChangePercent"].notna().sum()
     up = int((df["regularMarketChangePercent"] > 0).sum())
     avg = _wavg(df, "regularMarketChangePercent")
+    avg = round(avg, 2) + 0.0 if avg is not None else None          # -0.00% 방지
     card(c[0], "시가총액 가중 1일 등락", f"{avg:+.2f}%" if avg is not None else "-", None, f"{n}개 종목", value_num=avg)
     card(c[1], "오른 종목 / 내린 종목", f"{up} / {int((df['regularMarketChangePercent'] < 0).sum())}", None,
          f"오른 비율 {up / n * 100:.0f}%" if n else None)
