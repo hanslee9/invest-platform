@@ -75,3 +75,9 @@ ECOS_API_KEY = "ECOS 키"      # 선택. 로컬 실행 시 한국 국고채 일�
 ## 실행
 로컬: `pip install -r requirements.txt` 후 `streamlit run app.py`
 클라우드: share.streamlit.io → Create app → 이 저장소, Branch `main`, Main file `app.py` → Deploy
+
+
+## 7. 헤드라인 뉴스 (views/news.py)
+- 해외·국내 언론 RSS(config/news_feeds.py), Yahoo 종목 뉴스(yfinance), 한국투자증권 뉴스 제목(조회용 API), Google 뉴스 RSS.
+- 제목·출처·시각·링크만 보여 주고 기사 본문은 가져오지 않음. 15분마다 새로 받음.
+- 안 되는 출처는 화면 맨 아래 진단 표에 이유가 나옴. 주소는 config/news_feeds.py에서 바꿈.
