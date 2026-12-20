@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-20.watch2"
+APP_VERSION = "2026-12-21.map1"
 
 
 def _reload_changed_modules():
@@ -28,7 +28,7 @@ def _reload_changed_modules():
 
 _reload_changed_modules()
 
-from views import calendar, connections, earnings, holdings, macro, news, rates, valuation, watch
+from views import calendar, connections, earnings, holdings, macro, market_map, news, rates, valuation, watch
 from views.placeholder import make
 
 st.set_page_config(page_title="투자 정보 플랫폼", page_icon="📊", layout="wide")
@@ -74,6 +74,8 @@ CATEGORIES = [
     ("6", "기관 보유(13F·DART)", "🏦", holdings.render),
     ("7", "헤드라인 뉴스", "📰", news.render),
     ("8", "관심종목", "⭐", watch.render),
+    ("9", "미국 시장 지도", "🗺️", market_map.render_us),
+    ("10", "한국 시장 지도", "🧭", market_map.render_kr),
 ]
 
 

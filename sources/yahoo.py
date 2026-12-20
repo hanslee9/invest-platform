@@ -84,3 +84,36 @@ def price_history(symbol: str, period: str = "2y") -> pd.DataFrame:
     h = h[["Close", "Volume"]].dropna(subset=["Close"])
     h.index = pd.to_datetime(h.index).tz_localize(None).normalize()
     return h
+
+
+QUOTE_KEYS = ["symbol", "shortName", "longName", "regularMarketPrice", "regularMarketChangePercent", "marketCap",
+              "trailingPE", "forwardPE", "priceToBook", "fiftyTwoWeekLow", "fiftyTwoWeekHigh",
+              "fiftyTwoWeekChangePercent", "averageAnalystRating", "dividendYield", "currency", "exchange",
+              "regularMarketTime", "regularMarketVolume", "averageDailyVolume3Month"]
+
+
+def screen_quotes(region=None, sector=None, exchange=None, min_cap=0, max_rows=250):
+    """Yahoo 종목 검색(screener)으로 시세 한꺼번에 받기. 시가총액 큰 순. 빠진 항목은 None."""
+    import yfinance as yf
+    from yfinance import EquityQuery as Q
+    conds = [Q("gt", ["intradaymarketcap", min_cap])]
+    if region:
+        conds.append(Q("eq", ["region", region]))
+    if exchange:
+        conds.append(Q("eq", ["exchange", exchange]))
+    if sector:
+        conds.append(Q("eq", ["sector", sector]))
+    q = Q("and", conds)
+    out, offset = [], 0
+    while offset < max_rows:
+        size = min(250, max_rows - offset)
+        res = yf.screen(q, offset=offset, size=size, sortField="intradaymarketcap", sortAsc=False)
+        quotes = res.get("quotes") or []
+        for x in quotes:
+            d = {k: x.get(k) for k in QUOTE_KEYS}
+            d["sector"] = sector
+            out.append(d)
+        if len(quotes) < size:
+            break
+        offset += size
+    return out

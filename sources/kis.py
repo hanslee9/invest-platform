@@ -99,6 +99,13 @@ def investor(code):
     return out if isinstance(out, list) else [out]
 
 
+def stock_info(code):
+    """종목 기본 정보(한글 이름, 거래소 업종 분류). 자주 바뀌지 않음."""
+    b = get(_ALLOWED + "search-stock-info", "CTPF1002R", {"PRDT_TYPE_CD": "300", "PDNO": code})
+    out = b.get("output") or {}
+    return out if isinstance(out, dict) else (out[0] if out else {})
+
+
 def income_statement(code):
     """분기 손익계산서. 원자료는 해마다 1월부터의 누적 합계(결산년월 stac_yymm)."""
     tries = [{"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": code},
