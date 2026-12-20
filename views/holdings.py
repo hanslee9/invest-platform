@@ -44,7 +44,7 @@ def _from_file(cik):
         return None
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
-    d["source"] = f"GitHub 자동 수집({d.get('fetched', '')[:10]})"
+    d["source"] = f"저장된 13F 파일({d.get('fetched', '')[:10]} 받음)"
     return d
 
 
@@ -213,7 +213,8 @@ def inst_detail(data, errs):
                        "Streamlit Cloud → Manage app → Settings → Secrets에 `SEC_USER_AGENT = \"이름 이메일주소\"` 한 줄을 넣으면 "
                        "그 값으로 요청합니다(값은 SEC에만 전달되고 화면에는 나오지 않습니다).")
         elif errs:
-            st.warning("SEC가 13F 요청을 거절했습니다. 아래 진단의 오류 칸에 SEC가 보낸 안내가 있습니다.")
+            st.warning("SEC가 클라우드 서버(이 앱과 GitHub)의 13F 요청을 막고 있습니다. 내 PC에서 "
+                       "`python scripts/fetch_13f.py --push`를 분기에 한 번 실행해 저장소에 올리면 여기에 나옵니다.")
         else:
             st.caption("13F 자료를 불러오지 못했습니다.")
         return
