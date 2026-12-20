@@ -32,6 +32,7 @@ views/earnings.py         4번 실적·컨센서스 화면
 views/valuation.py        5번 밸류에이션 화면
 views/holdings.py         6번 기관 보유 화면
 sources/sec.py            SEC EDGAR 13F
+scripts/fetch_13f.py      GitHub Actions가 하루 한 번 13F를 받아 data/13f/에 저장 (.github/workflows/fetch-13f.yml)
 config/institutions.py    6번 대표 기관 목록(CIK)과 종목 CUSIP
 config/watchlist.py       관심 종목 기본값 (화면에서도 바꿀 수 있음)
 sources/kis.py            한국투자증권 Open API (조회 전용)

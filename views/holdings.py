@@ -32,13 +32,32 @@ def _cached(key, fn, ok=lambda v: True, ttl=_TTL):
 # ─────────────────────────────────────────────
 # 13F 불러오기와 비교
 # ─────────────────────────────────────────────
+DATA_DIR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))), "data", "13f")
+
+
+def _from_file(cik):
+    """GitHub Actions가 저장한 13F 파일 (data/13f/<CIK>.json). 없으면 None."""
+    import json
+    import os
+    path = os.path.join(DATA_DIR, f"{cik}.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    d["source"] = f"GitHub 자동 수집({d.get('fetched', '')[:10]})"
+    return d
+
+
 def load_inst(cik):
+    saved = _from_file(cik)
+    if saved and saved.get("cur"):
+        return saved
     name, fl = _cached(("filings", cik), lambda: sec.filings_13f(cik, 2), ok=lambda v: bool(v[1]))
     if not fl:
         raise sec.SecError("13F 공시가 없음")
     cur = _cached(("hold", cik, fl[0]["acc"]), lambda: sec.holdings(cik, fl[0]["acc"]), ok=bool)
     prev = _cached(("hold", cik, fl[1]["acc"]), lambda: sec.holdings(cik, fl[1]["acc"]), ok=bool) if len(fl) > 1 else {}
-    return {"sec_name": name, "filings": fl, "cur": cur, "prev": prev}
+    return {"sec_name": name, "filings": fl, "cur": cur, "prev": prev, "source": "SEC 직접"}
 
 
 def load_all():
@@ -456,6 +475,7 @@ def render():
             "최근 13F 분기": qlabel(data[cik]["filings"][0]["period"]) if cik in data else "-",
             "제출일": data[cik]["filings"][0]["filed"] if cik in data else "-",
             "종목 수": len(data[cik]["cur"]) if cik in data else 0,
+            "받은 곳": (data.get(cik) or {}).get("source", "-"),
             "받는 데 걸린 시간(초)": timing.get(cik, 0), "오류": errs.get(cik, "")} for cik, _, _ in INSTITUTIONS]))
         st.caption("대표 기관 목록은 config/institutions.py에서 바꿀 수 있습니다.")
     st.caption(f"출처: SEC EDGAR 13F-HR(미국 기관 분기 보유 공시) · Yahoo Finance(기관 보유 비율·상위 보유 기관) · "
