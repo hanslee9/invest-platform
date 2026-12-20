@@ -1,0 +1,21 @@
+"""공통 HTTP: requests 실패 시 curl로 한 번 더 시도 (일부 PC는 파이썬 requests가 막힘)."""
+import subprocess
+import requests
+
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) invest-platform"
+
+
+def http_get(url, params=None, timeout=15):
+    try:
+        r = requests.get(url, params=params, headers={"User-Agent": UA}, timeout=timeout)
+        r.raise_for_status()
+        return r.text
+    except Exception:
+        full = requests.Request("GET", url, params=params).prepare().url
+        out = subprocess.run(
+            ["curl", "-s", "-L", "--fail", "--max-time", str(timeout), "-A", UA, full],
+            capture_output=True, text=True, timeout=timeout + 5,
+        )
+        if out.returncode != 0 or not out.stdout:
+            raise RuntimeError(f"접속 실패: {url.split('?')[0]}")
+        return out.stdout
