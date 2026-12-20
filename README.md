@@ -30,7 +30,8 @@ views/calendar.py         3번 경제 캘린더 화면
 config/calendar_events.py 일정표 (매년 새 일정을 여기에 넣음, 확인 출처 기록)
 views/earnings.py         4번 실적·컨센서스 화면
 config/watchlist.py       관심 종목 기본값 (화면에서도 바꿀 수 있음)
-sources/yahoo.py          Yahoo Finance (yfinance) 실적·예상치
+sources/yahoo.py          Yahoo Finance (yfinance) 실적·예상치·손익계산서·투자의견·목표주가
+config/guidance.py        회사 가이던스 (실적 발표 뒤 직접 확인해 추가)
 ```
 
 ## 표시 규칙

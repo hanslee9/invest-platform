@@ -1,5 +1,9 @@
-"""Yahoo Finance (yfinance): 실적 발표일, 실적 예상치(컨센서스), 과거 실적, 예상치 변화. 키 불필요."""
+"""Yahoo Finance (yfinance): 실적 발표일, 실적 예상치(컨센서스), 과거 실적, 예상치 변화,
+분기 손익계산서(매출·매출총이익), 애널리스트 투자의견·목표주가. 키 불필요."""
 import pandas as pd
+
+PARTS = ["calendar", "history", "estimate", "revenue", "trend", "revisions",
+         "income", "recs", "targets", "grades"]
 
 
 def _num(v):
@@ -10,15 +14,23 @@ def _num(v):
         return None
 
 
+def empty_bundle(symbol, errors=None):
+    b = {k: pd.DataFrame() for k in PARTS}
+    b.update(symbol=symbol, calendar={}, targets={}, errors=errors or [])
+    return b
+
+
 def earnings_bundle(symbol: str) -> dict:
     """한 종목의 실적 관련 자료를 한 번에. 빠진 항목은 비어 있는 채로 돌려줌."""
     import yfinance as yf
     t = yf.Ticker(symbol)
-    out = {"symbol": symbol, "calendar": {}, "history": pd.DataFrame(), "estimate": pd.DataFrame(),
-           "revenue": pd.DataFrame(), "trend": pd.DataFrame(), "revisions": pd.DataFrame(), "errors": []}
-    for key, getter in [("calendar", lambda: t.calendar), ("history", lambda: t.earnings_history),
-                        ("estimate", lambda: t.earnings_estimate), ("revenue", lambda: t.revenue_estimate),
-                        ("trend", lambda: t.eps_trend), ("revisions", lambda: t.eps_revisions)]:
+    out = empty_bundle(symbol)
+    getters = {"calendar": lambda: t.calendar, "history": lambda: t.earnings_history,
+               "estimate": lambda: t.earnings_estimate, "revenue": lambda: t.revenue_estimate,
+               "trend": lambda: t.eps_trend, "revisions": lambda: t.eps_revisions,
+               "income": lambda: t.quarterly_income_stmt, "recs": lambda: t.recommendations,
+               "targets": lambda: t.analyst_price_targets, "grades": lambda: t.upgrades_downgrades}
+    for key, getter in getters.items():
         try:
             v = getter()
             if v is not None:
