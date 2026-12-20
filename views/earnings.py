@@ -331,7 +331,9 @@ def compare_table(sym, b):
             notes.append(f"[{g['source'][0]}]({g['source'][1]})")
     st.caption(("가이던스 출처: " + " · ".join(notes) + " · ") if notes else
                "이 종목은 등록된 회사 가이던스가 없습니다(config/guidance.py에 추가 가능) · ")
-    st.caption(("매출·매출총이익 실적은 OpenDART 분기보고서(연결) · " if inc_kr is not None and not inc_kr.empty else
+    st.caption(("매출·매출총이익 실적은 한국투자증권 재무 조회(분기, 연초 누적에서 3개월 값 계산) · "
+                if inc_kr is not None and not inc_kr.empty and kr_data(sym).get("fin") else
+                "매출·매출총이익 실적은 OpenDART 분기보고서(연결) · " if inc_kr is not None and not inc_kr.empty else
                 "매출·매출총이익 실적은 회사 손익계산서(GAAP, Yahoo Finance) · ")
                + "EPS는 컨센서스와 같은 기준(대개 조정 EPS)으로 Yahoo Finance 자료 · "
                "지난 분기 매출·매출총이익 컨센서스는 무료로 받을 수 있는 곳이 없어 비워 둠")
@@ -585,12 +587,13 @@ def kr_data(sym):
                         ("opinions", lambda: kis.invest_opinion(code, (today - timedelta(days=90)).strftime("%Y%m%d"),
                                                                 today.strftime("%Y%m%d"))),
                         ("estimate", lambda: kis.estimate_perform(code)),
-                        ("investor", lambda: kis.investor(code))]:
+                        ("investor", lambda: kis.investor(code)),
+                        ("fin", lambda: kis.income_statement(code))]:
             try:
                 out[key] = fn()
             except Exception as e:
                 errs.append(f"한투 {key}: {scrub(e)[:100]}")
-    if dart.available():
+    if dart.available() and not out.get("fin"):
         try:
             out["dart"] = dart.recent_quarters(code, today)
         except Exception as e:
@@ -600,10 +603,32 @@ def kr_data(sym):
     return out
 
 
+def _kis_quarters(fin):
+    """한투 분기 손익(연초부터 누적)을 3개월 값으로 바꿈. 단위: 억 원 → 원."""
+    cum = {}
+    for r in fin:
+        ym = str(r.get("stac_yymm", ""))
+        if len(ym) == 6:
+            cum[ym] = {"매출": _f(r.get("sale_account")), "매출총이익": _f(r.get("sale_totl_prfi")),
+                       "영업이익": _f(r.get("bsop_prti")), "순이익": _f(r.get("thtr_ntin"))}
+    out = []
+    for ym in sorted(cum, reverse=True):
+        y, m = int(ym[:4]), int(ym[4:])
+        prev = f"{y}{m - 3:02d}" if m > 3 else None
+        if prev and prev not in cum:
+            continue
+        q = {}
+        for k, v in cum[ym].items():
+            base = cum[prev][k] if prev else 0
+            q[k] = None if v is None or base is None else (v - base) * 1e8
+        out.append((f"{y}-{m:02d}", q))
+    return out[:8]
+
+
 def income_kr(sym):
-    """DART 분기 손익을 income()과 같은 모양으로."""
+    """국내 종목 분기 손익(한투 재무 → 없으면 DART)을 income()과 같은 모양으로."""
     k = kr_data(sym)
-    rows = k.get("dart") or []
+    rows = _kis_quarters(k.get("fin") or []) or k.get("dart") or []
     if not rows:
         return None
     idx, data = [], []

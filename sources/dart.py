@@ -10,6 +10,7 @@ from core.secrets import secret
 
 BASE = "https://opendart.fss.or.kr/api"
 _CORP = {"map": None, "t": 0.0}
+_BLOCK = {"until": 0.0}        # 접속이 막히면 6시간 동안 다시 시도하지 않음 (해외 서버에서 막힘)
 REPORTS = [("11013", 3), ("11012", 6), ("11014", 9), ("11011", 12)]   # 1분기, 반기, 3분기, 사업보고서 (끝나는 달)
 
 
@@ -22,8 +23,14 @@ def available():
 
 
 def _get(path, params, raw=False):
+    if time.time() < _BLOCK["until"]:
+        raise DartError("이 서버에서 OpenDART 접속이 막혀 있음(최근 확인)")
     p = dict(params, crtfc_key=secret("DART_API_KEY"))
-    r = requests.get(f"{BASE}/{path}", params=p, timeout=20)
+    try:
+        r = requests.get(f"{BASE}/{path}", params=p, timeout=(5, 20))
+    except (requests.ConnectionError, requests.Timeout):
+        _BLOCK["until"] = time.time() + 6 * 3600
+        raise DartError("OpenDART 접속 시간 초과(해외 서버 차단으로 보임)")
     if raw:
         return r.content
     try:

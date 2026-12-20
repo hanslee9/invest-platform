@@ -9,7 +9,8 @@ import requests
 from core.secrets import secret
 
 BASE = "https://openapi.koreainvestment.com:9443"
-_ALLOWED = "/uapi/domestic-stock/v1/quotations/"      # 조회용 주소만 허용
+_ALLOWED = "/uapi/domestic-stock/v1/quotations/"      # 조회용 주소만 허용 (시세·투자의견 등)
+_ALLOWED_FIN = "/uapi/domestic-stock/v1/finance/"      # 조회용 재무 자료
 _TOKEN = {"value": None, "exp": 0.0}
 _LOCK = threading.Lock()
 
@@ -42,7 +43,7 @@ def _token():
 
 
 def get(path, tr_id, params):
-    if not path.startswith(_ALLOWED):
+    if not path.startswith((_ALLOWED, _ALLOWED_FIN)):
         raise KisError("조회용이 아닌 주소는 쓰지 않습니다")
     headers = {"content-type": "application/json; charset=utf-8", "authorization": f"Bearer {_token()}",
                "appkey": secret("KIS_APP_KEY"), "appsecret": secret("KIS_APP_SECRET"),
@@ -80,5 +81,13 @@ def estimate_perform(code):
 def investor(code):
     """투자자별 매매동향(최근 30영업일 안팎)."""
     b = get(_ALLOWED + "inquire-investor", "FHKST01010900", {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
+    out = b.get("output", [])
+    return out if isinstance(out, list) else [out]
+
+
+def income_statement(code):
+    """분기 손익계산서. 원자료는 해마다 1월부터의 누적 합계(결산년월 stac_yymm)."""
+    b = get(_ALLOWED_FIN + "income-statement", "FHKST66430200",
+            {"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": code})
     out = b.get("output", [])
     return out if isinstance(out, list) else [out]
