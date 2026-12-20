@@ -72,6 +72,7 @@ config/                    바꿀 일이 있는 목록·설정 (코드를 몰라
 
 views/                     탭 화면 (탭 하나 = 파일 하나, render() 함수)
   macro.py rates.py calendar.py earnings.py valuation.py holdings.py news.py watch.py
+  market_map.py            9·10번 시장 지도 (render_us, render_kr)
   connections.py           자료 연결 점검
   placeholder.py           준비 중 탭 자리 (지금은 안 씀)
 
