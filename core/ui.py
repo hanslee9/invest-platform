@@ -31,7 +31,7 @@ def is_neg(v) -> bool:
 
 def style_neg(df: pd.DataFrame):
     """표에서 마이너스 값(숫자 또는 '-'로 시작하는 숫자 글자)을 붉은 글씨로."""
-    return df.style.map(lambda v: f"color:{NEG}; font-weight:600" if is_neg(v) else "")
+    return df.style.map(lambda v: f"color:{NEG}; font-weight:600" if is_neg(v) else "").format(precision=1, na_rep="")
 
 
 def show_table(df: pd.DataFrame, **kw):
