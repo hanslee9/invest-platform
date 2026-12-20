@@ -87,9 +87,32 @@ def load_us(universe):
     return q, errs, diag, note
 
 
-def _kis_info(code):
+def kr_infos(codes, budget=20.0):
+    """한투 종목 정보를 저장된 것부터 쓰고, 없는 것만 받음. 시간 한도(초)와 연속 3번 실패 시 멈춤.
+    돌려줌: (코드→정보, 실패 목록, 못 받은 수)"""
     from sources import kis
-    return _cached(("kisinfo", code), lambda: kis.stock_info(code), 60 * 60 * 24 * 7, ok=bool)
+    infos, fails, left = {}, [], 0
+    t0, streak = time.time(), 0
+    for c in codes:
+        hit = _CACHE.get(("kisinfo", c))
+        if hit and time.time() - hit[0] < hit[2]:
+            if hit[1]:
+                infos[c] = hit[1]
+            continue
+        if time.time() - t0 > budget or streak >= 3:
+            left += 1
+            continue
+        try:
+            v = kis.stock_info(c)
+            _CACHE[("kisinfo", c)] = (time.time(), v, 60 * 60 * 24 * 7 if v else 1800)
+            if v:
+                infos[c] = v
+            streak = 0
+        except Exception as e:
+            _CACHE[("kisinfo", c)] = (time.time(), {}, 1800)        # 실패는 30분 뒤 다시
+            fails.append(f"{c}: {scrub(e)[:60]}")
+            streak += 1
+    return infos, fails, left
 
 
 def kr_industry(info):
@@ -121,18 +144,14 @@ def load_kr(markets):
     q["industry"] = ""
     note = None
     if kis.available():
-        top = q["code"].head(KR_NAME_LIMIT).tolist()
-        infos, fails = {}, []
-        with ThreadPoolExecutor(3) as exr:
-            for c, res in zip(top, exr.map(lambda c: _safe(lambda: _kis_info(c)), top)):
-                if isinstance(res, Exception):
-                    fails.append(f"{c}: {scrub(res)[:60]}")
-                else:
-                    infos[c] = res
+        infos, fails, left = kr_infos(q["code"].head(KR_NAME_LIMIT).tolist())
         q["name"] = [n if isinstance(n, str) and n else ((infos.get(c) or {}).get("prdt_abrv_name") or (infos.get(c) or {}).get("prdt_name") or None)
                      for c, n in zip(q["code"], q["name"])]
         q["industry"] = [kr_industry(infos.get(c) or {}) for c in q["code"]]
-        diag.append({"자료": "한투 종목 정보(한글 이름·업종)", "받은 수": len(infos), "오류": "; ".join(fails[:3])})
+        diag.append({"자료": "한투 종목 정보(한글 이름·업종)", "받은 수": len(infos),
+                     "오류": "; ".join(fails[:3]) + (f" · 남은 {left}개는 다음에 열 때 받음" if left else "")})
+        if left:
+            note = f"한글 이름·업종을 {len(infos)}개 종목까지 받았습니다. 나머지 {left}개는 영문 이름으로 보이고, 다시 열면 이어서 받습니다."
     else:
         note = "한투 키가 없어 종목 이름이 영문(Yahoo)으로 나옵니다."
     q["name"] = q["name"].fillna(q["shortName"]).fillna(q["code"])
@@ -391,7 +410,7 @@ def render_kr():
     pick = st.segmented_control("시장", ["코스피", "코스닥", "코스피+코스닥"], default="코스피", key="map_kr_mkt") or "코스피"
     markets = {"코스피": [("KSC", "코스피")], "코스닥": [("KOE", "코스닥")],
                "코스피+코스닥": [("KSC", "코스피"), ("KOE", "코스닥")]}[pick]
-    with st.spinner("국내 종목 시세와 업종을 모으는 중... (처음에는 1분 정도, 한글 이름은 일주일 동안 저장)"):
+    with st.spinner("국내 종목 시세와 업종을 모으는 중... (처음에는 30초 정도, 한글 이름은 일주일 동안 저장)"):
         df, errs, diag, note = load_kr(markets)
     _render(df, errs, diag, note, True, pick,
             f"출처: Yahoo Finance 종목 검색(현재가·등락·시가총액·PER·52주, yfinance), 한국투자증권 Open API(한글 이름·거래소 업종, 조회 전용). "
