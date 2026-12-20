@@ -164,7 +164,8 @@ def price_table(rows, symbols):
         recs.append(rec)
     show_table(pd.DataFrame(recs))
     st.caption("기간 등락 = 현재가 ÷ 그 기간 전 마지막 거래일 종가 − 1. 배당·분할 반영 가격(Yahoo). "
-               "국내 종목 현재가·1일 등락은 한국투자증권, 장중에는 실시간에 가깝고 장이 닫히면 마지막 종가입니다.")
+               "국내 종목 현재가·1일 등락은 한국투자증권 값입니다. 장 마감 뒤에는 거래소 종가와 몇백 원 다를 수 있습니다"
+               "(예: 12-18 삼성전자 한투 177,800원, 거래소 종가 178,100원).")
 
 
 def heatmap(rows, symbols):
@@ -200,11 +201,13 @@ def compare_chart(hists, bench, symbols):
     labels = ["1개월", "3개월", "6개월", "연초 이후", "1년"]
     pick = st.segmented_control("기간", labels, default="3개월", key="watch_period") or "3개월"
     kw = dict(PERIODS)[pick]
-    show_bench = st.toggle("지수도 같이 보기 (S&P 500·나스닥·코스피·코스닥)", value=True, key="watch_bench")
+    a, b = st.columns([3, 2])
+    names = [E.name_of(s) for s in symbols]
+    chosen = a.multiselect("종목", names, default=names, key="watch_lines")
+    benches = b.multiselect("비교 지수", [n for _, n in BENCHMARKS], default=["S&P 500", "코스피"], key="watch_bench")
     series = {}
-    items = [(s, E.name_of(s), hists.get(s)) for s in symbols]
-    if show_bench:
-        items += [(c, BENCH_NAME[c], bench.get(c)) for c, _ in BENCHMARKS]
+    items = [(s, E.name_of(s), hists.get(s)) for s in symbols if E.name_of(s) in chosen]
+    items += [(c, n, bench.get(c)) for c, n in BENCHMARKS if n in benches]
     for code, name, h in items:
         if h is None or h.empty:
             continue
@@ -225,7 +228,7 @@ def compare_chart(hists, bench, symbols):
     df = pd.DataFrame(series).sort_index()
     line_chart(df, f"{pick} 전 = 100", rule=100, height=340)
     st.caption("각 종목·지수의 시작일 종가를 100으로 맞춘 값. 미국과 한국은 쉬는 날이 달라 선이 끊겨 보일 수 있습니다. "
-               "선 이름을 누르면 숨길 수 없으니, 지수를 빼려면 위 스위치를 끄세요.")
+               "선이 많으면 위에서 종목·지수를 골라 줄이세요.")
 
 
 # ─────────────────────────────────────────────
