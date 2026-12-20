@@ -177,7 +177,7 @@ def stock_row(sym, info, b):
     if kr and _num(kp.get("w52_lwpr")) and _num(kp.get("w52_hgpr")):
         lo, hi = _num(kp.get("w52_lwpr")), _num(kp.get("w52_hgpr"))
     pos52 = (price - lo) / (hi - lo) * 100 if price and lo and hi and hi > lo else None
-    div = info.get("dividendRate")
+    div = info.get("trailingAnnualDividendRate")      # 최근 12개월 실제 지급액 (예정 배당보다 덜 흔들림)
     dy = div / price * 100 if div and price else None
     roe = info.get("returnOnEquity")
     return {"sym": sym, "price": price, "mcap": mcap, "per_t": per_t, "per0": per0, "per1": per1,
@@ -279,7 +279,7 @@ def yield_vs_rates(m):
         r, rd = latest(m.get(rkey))
         ey = 100 / pe if pe else None
         rows.append({"시장": label, "기준 자료": f"{sym} ETF 보유 종목(Yahoo)", "PER(최근 12개월)": fx(pe, 1, "배"),
-                     "이익수익률": fx(ey, 2, "%"), "비교 금리": RATE_SERIES[rkey][1] + (f" ({rd:%Y-%m})" if rd is not None else ""),
+                     "이익수익률": fx(ey, 2, "%"), "비교 금리": RATE_SERIES[rkey][1] + (f" ({rd:%Y-%m})" if rd is not None and rkey == "kr10" else f" ({rd:%Y-%m-%d})" if rd is not None else ""),
                      "금리": fx(r, 2, "%"), "차이(이익수익률 − 금리)": fsign(None if ey is None or r is None else ey - r, 2, "%p")})
     pe = (m.get("SPY") or {}).get("trailingPE")
     rr, rd = latest(m.get("us10real"))
@@ -304,7 +304,8 @@ def stock_table(rows):
     show_table(tbl)
     st.caption("올해·내년 예상 PER = 현재가 ÷ 애널리스트 EPS 예상 평균(Yahoo). PEG = 내년 예상 PER ÷ 내년 EPS 증가율(%) · "
                "1보다 낮으면 성장 대비 싸다고 봅니다. 국내 종목의 PER·PBR·시가총액은 한국투자증권 시세 조회 값. "
-               "EPS가 마이너스면 PER은 비워 둡니다.")
+               "국내 종목의 PER(최근 12개월)은 한투가 직전 결산 연도 EPS로 계산한 값이라, 이익이 급변하는 해에는 예상 PER과 크게 다를 수 있습니다. "
+               "배당수익률은 최근 12개월 실제 배당 ÷ 현재가(Yahoo). EPS가 마이너스면 PER은 비워 둡니다.")
 
 
 def value_map(rows):
