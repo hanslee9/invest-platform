@@ -1,6 +1,6 @@
 """9·10번 시장 지도: Finviz Map처럼 섹터 → 업종 → 종목을 상자로 나눠 그림.
 상자 크기 = 시가총액, 색 = 등락률(내리면 붉은색, 오르면 초록색). 종목에 마우스를 올리면 현재가·등락·시가총액·PER·52주 위치 등이 뜸.
-미국: Yahoo 종목 검색(시세) + 위키백과 S&P 500 구성(GICS 섹터·세부업종). 한국: Yahoo 종목 검색(시세) + 한국투자증권(한글 이름·거래소 업종)."""
+미국: Yahoo 종목 검색(시세) + 위키백과 S&P 500 구성(GICS 섹터·세부업종). 한국: Yahoo 종목 검색(시세) + Yahoo 검색(한글 이름·업종)."""
 import html
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +9,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from config.market_map import (COLOR_RANGE, GICS_SECTOR_KO, KR_MAX, KR_MIN_CAP, KR_NAME_LIMIT, US_MIN_CAP,
+from config.market_map import (COLOR_RANGE, GICS_SECTOR_KO, KR_MAX, KR_MIN_CAP, US_MIN_CAP,
                                YAHOO_SECTOR_KO, YAHOO_SECTORS)
 from config.watchlist import DEFAULT, NAMES
 from core.secrets import scrub
@@ -33,13 +33,13 @@ def _cached(key, fn, ttl, ok=lambda v: True):
 # ─────────────────────────────────────────────
 # 불러오기
 # ─────────────────────────────────────────────
-def _screen_all(region=None, exchange=None, min_cap=0, max_rows=500):
+def _screen_all(region=None, exchange=None, min_cap=0, max_rows=500, lang="en-US"):
     """섹터마다 따로 검색해 섹터를 붙임. (섹터별 결과, 오류 목록)"""
     def one(sec):
-        key = ("scr", region, exchange, sec, min_cap, max_rows)
+        key = ("scr", region, exchange, sec, min_cap, max_rows, lang)
         try:
-            return sec, _cached(key, lambda: screen_quotes(region=region, exchange=exchange, sector=sec,
-                                                           min_cap=min_cap, max_rows=max_rows), 600, ok=bool), None
+            return sec, _cached(key, lambda: screen_quotes(region=region, exchange=exchange, sector=sec, min_cap=min_cap,
+                                                           max_rows=max_rows, lang=lang), 600, ok=bool), None
         except Exception as e:
             return sec, [], f"{sec}: {type(e).__name__}: {scrub(e)[:120]}"
     rows, errs, counts = [], [], {}
@@ -87,31 +87,45 @@ def load_us(universe):
     return q, errs, diag, note
 
 
-def kr_infos(codes, budget=20.0):
-    """한투 종목 정보를 저장된 것부터 쓰고, 없는 것만 받음. 시간 한도(초)와 연속 3번 실패 시 멈춤.
-    돌려줌: (코드→정보, 실패 목록, 못 받은 수)"""
-    from sources import kis
-    infos, fails, left = {}, [], 0
-    t0, streak = time.time(), 0
-    for c in codes:
-        hit = _CACHE.get(("kisinfo", c))
+_HANGUL = __import__("re").compile("[가-힣]")
+
+
+def _clean_ko(n):
+    return (n or "").replace("(주)", "").replace("㈜", "").replace("주식회사", "").strip()
+
+
+def kr_names(df, budget=20.0):
+    """한글 이름과 업종: 종목 검색 결과에 한글 이름이 있으면 그대로, 없으면 Yahoo 검색(한국어)으로 받음.
+    시간 한도(초)를 넘거나 연속 3번 실패하면 멈추고, 받은 것은 일주일 저장. 돌려줌: (코드→정보, 실패 목록, 못 받은 수)"""
+    from sources.yahoo import search_info
+    infos, todo = {}, []
+    for sym, ln in zip(df["symbol"], df["longName"]):
+        hit = _CACHE.get(("ysearch", sym))
         if hit and time.time() - hit[0] < hit[2]:
-            if hit[1]:
-                infos[c] = hit[1]
-            continue
-        if time.time() - t0 > budget or streak >= 3:
-            left += 1
-            continue
+            infos[sym] = hit[1]
+        elif isinstance(ln, str) and _HANGUL.search(ln):
+            infos[sym] = {"longname": ln}
+        else:
+            todo.append(sym)
+    t0, fails, left = time.time(), [], 0
+
+    def one(sym):
+        if time.time() - t0 > budget or len(fails) >= 3:
+            return sym, None, "skip"
         try:
-            v = kis.stock_info(c)
-            _CACHE[("kisinfo", c)] = (time.time(), v, 60 * 60 * 24 * 7 if v else 1800)
-            if v:
-                infos[c] = v
-            streak = 0
+            return sym, search_info(sym), None
         except Exception as e:
-            _CACHE[("kisinfo", c)] = (time.time(), {}, 1800)        # 실패는 30분 뒤 다시
-            fails.append(f"{c}: {scrub(e)[:60]}")
-            streak += 1
+            return sym, None, f"{sym}: {type(e).__name__}: {scrub(e)[:60]}"
+    with ThreadPoolExecutor(6) as ex:
+        for sym, v, err in ex.map(one, todo):
+            if err == "skip":
+                left += 1
+            elif err:
+                fails.append(err)
+                _CACHE[("ysearch", sym)] = (time.time(), {}, 1800)
+            else:
+                _CACHE[("ysearch", sym)] = (time.time(), v or {}, 60 * 60 * 24 * 7)
+                infos[sym] = v or {}
     return infos, fails, left
 
 
@@ -125,10 +139,9 @@ def kr_industry(info):
 
 
 def load_kr(markets):
-    from sources import kis
     parts, errs, diag = [], [], []
     for ex, label in markets:
-        q, e, counts = _screen_all(exchange=ex, min_cap=KR_MIN_CAP, max_rows=KR_MAX[ex])
+        q, e, counts = _screen_all(exchange=ex, min_cap=KR_MIN_CAP, max_rows=KR_MAX[ex], lang="ko-KR")
         errs += e
         diag += [{"자료": f"Yahoo 종목 검색 · {label} · {YAHOO_SECTOR_KO[s]}", "받은 수": n, "오류": ""} for s, n in counts.items()]
         if not q.empty:
@@ -140,20 +153,21 @@ def load_kr(markets):
     q = pd.concat(parts, ignore_index=True).sort_values("marketCap", ascending=False)
     q["code"] = q["symbol"].str.split(".").str[0]
     q["sector_ko"] = q["sector"].map(YAHOO_SECTOR_KO)
-    q["name"] = q["code"].map(lambda c: NAMES.get(f"{c}.KS") or NAMES.get(f"{c}.KQ"))
+    infos, fails, left = kr_names(q)
+    names = []
+    for sym, code in zip(q["symbol"], q["code"]):
+        mine = NAMES.get(sym)
+        ko = _clean_ko((infos.get(sym) or {}).get("longname"))
+        names.append(mine or (ko if _HANGUL.search(ko) else None))
+    q["name"] = names
     q["industry"] = ""
+    q["industry_en"] = [(infos.get(s) or {}).get("industry") or "" for s in q["symbol"]]
+    n_ko = sum(1 for n in names if n)
+    diag.append({"자료": "Yahoo 검색(한글 이름·업종)", "받은 수": n_ko,
+                 "오류": "; ".join(fails[:3]) + (f" · 남은 {left}개는 다음에 열 때 받음" if left else "")})
     note = None
-    if kis.available():
-        infos, fails, left = kr_infos(q["code"].head(KR_NAME_LIMIT).tolist())
-        q["name"] = [n if isinstance(n, str) and n else ((infos.get(c) or {}).get("prdt_abrv_name") or (infos.get(c) or {}).get("prdt_name") or None)
-                     for c, n in zip(q["code"], q["name"])]
-        q["industry"] = [kr_industry(infos.get(c) or {}) for c in q["code"]]
-        diag.append({"자료": "한투 종목 정보(한글 이름·업종)", "받은 수": len(infos),
-                     "오류": "; ".join(fails[:3]) + (f" · 남은 {left}개는 다음에 열 때 받음" if left else "")})
-        if left:
-            note = f"한글 이름·업종을 {len(infos)}개 종목까지 받았습니다. 나머지 {left}개는 영문 이름으로 보이고, 다시 열면 이어서 받습니다."
-    else:
-        note = "한투 키가 없어 종목 이름이 영문(Yahoo)으로 나옵니다."
+    if left:
+        note = f"한글 이름을 {n_ko}개 종목까지 받았습니다. 나머지는 영문 이름으로 보이고, 다시 열면 이어서 받습니다."
     q["name"] = q["name"].fillna(q["shortName"]).fillna(q["code"])
     return q, errs, diag, note
 
@@ -196,6 +210,8 @@ def leaf_hover(r, kr):
     pos = (px - lo) / (hi - lo) * 100 if lo and hi and hi > lo and not pd.isna(lo) and not pd.isna(hi) else None
     code = r["code"] if kr else r["symbol"]
     path = r["sector_ko"] + (f" › {r['industry']}" if r.get("industry") else "")
+    if r.get("industry_en"):
+        path += f" · {r['industry_en']}"
     lines = [f"<b>{html.escape(str(r['name']))}</b> ({code})", html.escape(path),
              f"현재가 {fmt_px(px, kr)}  " + _span(f"{chg:+.2f}%" if not pd.isna(chg) else "-", chg),
              f"시가총액 {fmt_cap(r['marketCap'], kr)}",
@@ -413,6 +429,7 @@ def render_kr():
     with st.spinner("국내 종목 시세와 업종을 모으는 중... (처음에는 30초 정도, 한글 이름은 일주일 동안 저장)"):
         df, errs, diag, note = load_kr(markets)
     _render(df, errs, diag, note, True, pick,
-            f"출처: Yahoo Finance 종목 검색(현재가·등락·시가총액·PER·52주, yfinance), 한국투자증권 Open API(한글 이름·거래소 업종, 조회 전용). "
+            f"출처: Yahoo Finance 종목 검색(현재가·등락·시가총액·PER·52주·한글 이름·업종, yfinance). "
             f"시가총액 {KR_MIN_CAP / 1e8:,.0f}억 원 이상, 코스피 상위 {KR_MAX['KSC']}개·코스닥 상위 {KR_MAX['KOE']}개. "
-            "Yahoo 국내 시세는 20분가량 늦을 수 있습니다. 섹터는 Yahoo 분류, 그 안의 업종은 거래소 업종(한투)입니다.")
+            "Yahoo 국내 시세는 20분가량 늦을 수 있습니다. 섹터·업종은 Yahoo(모닝스타) 분류입니다. "
+            "한투는 종목 하나씩만 조회돼 이 지도에는 쓰지 않고, 국내 종목 자세한 값은 4·6·8번 탭에서 한투로 봅니다.")

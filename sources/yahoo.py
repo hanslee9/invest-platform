@@ -92,7 +92,20 @@ QUOTE_KEYS = ["symbol", "shortName", "longName", "regularMarketPrice", "regularM
               "regularMarketTime", "regularMarketVolume", "averageDailyVolume3Month"]
 
 
-def screen_quotes(region=None, sector=None, exchange=None, min_cap=0, max_rows=250):
+def _screen_raw(q, offset, size, lang, region_param):
+    """yf.screen과 같은 요청이지만 언어를 고를 수 있음(한국어면 국내 종목 이름이 한글로 오기도 함)."""
+    from json import dumps
+    from yfinance.data import YfData
+    from yfinance.screener.screener import _SCREENER_URL_
+    body = {"offset": offset, "size": size, "sortField": "intradaymarketcap", "sortType": "DESC",
+            "userId": "", "userIdType": "guid", "quoteType": "EQUITY", "query": q.to_dict()}
+    params = {"corsDomain": "finance.yahoo.com", "formatted": "false", "lang": lang, "region": region_param}
+    r = YfData().post(_SCREENER_URL_, data=dumps(body, separators=(",", ":"), ensure_ascii=False), params=params)
+    r.raise_for_status()
+    return r.json()["finance"]["result"][0]
+
+
+def screen_quotes(region=None, sector=None, exchange=None, min_cap=0, max_rows=250, lang="en-US"):
     """Yahoo 종목 검색(screener)으로 시세 한꺼번에 받기. 시가총액 큰 순. 빠진 항목은 None."""
     import yfinance as yf
     from yfinance import EquityQuery as Q
@@ -107,7 +120,14 @@ def screen_quotes(region=None, sector=None, exchange=None, min_cap=0, max_rows=2
     out, offset = [], 0
     while offset < max_rows:
         size = min(250, max_rows - offset)
-        res = yf.screen(q, offset=offset, size=size, sortField="intradaymarketcap", sortAsc=False)
+        res = None
+        if lang != "en-US":
+            try:
+                res = _screen_raw(q, offset, size, lang, lang.split("-")[-1])
+            except Exception:
+                res = None                     # 내부 방식이 바뀌었으면 보통 방법으로
+        if res is None:
+            res = yf.screen(q, offset=offset, size=size, sortField="intradaymarketcap", sortAsc=False)
         quotes = res.get("quotes") or []
         for x in quotes:
             d = {k: x.get(k) for k in QUOTE_KEYS}
@@ -117,3 +137,15 @@ def screen_quotes(region=None, sector=None, exchange=None, min_cap=0, max_rows=2
             break
         offset += size
     return out
+
+
+def search_info(symbol, lang="ko-KR", region="KR"):
+    """Yahoo 검색으로 종목 이름(한국어 설정이면 한글)과 업종. {longname, shortname, sector, industry}"""
+    from yfinance.data import YfData
+    r = YfData().get("https://query2.finance.yahoo.com/v1/finance/search",
+                     params={"q": symbol, "quotesCount": 1, "newsCount": 0, "lang": lang, "region": region})
+    r.raise_for_status()
+    for x in r.json().get("quotes") or []:
+        if x.get("symbol") == symbol:
+            return {k: x.get(k) for k in ("longname", "shortname", "sector", "industry")}
+    return {}

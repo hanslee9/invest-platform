@@ -23,4 +23,4 @@ COLOR_RANGE = {"1일 등락": 3.0, "52주 등락": 50.0}
 US_MIN_CAP = 2e9
 KR_MIN_CAP = 3e11
 KR_MAX = {"KSC": 200, "KOE": 100}          # 코스피, 코스닥
-KR_NAME_LIMIT = 150                         # 한투에서 한글 이름·업종을 받을 종목 수(시가총액 큰 순)
+
