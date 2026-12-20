@@ -24,12 +24,18 @@ _TTL = 60 * 60 * 6
 # ─────────────────────────────────────────────
 def _get(sym):
     hit = _CACHE.get(sym)
-    if hit and time.time() - hit[0] < _TTL:
+    if hit and time.time() - hit[0] < hit[2]:
         return hit[1]
     b = earnings_bundle(sym)
     if not failed(b):                 # 받은 것이 있을 때만 저장
-        _CACHE[sym] = (time.time(), b)
+        # Yahoo가 잠시 막으면 예상치·과거 실적이 오류 없이 비어서 옴 → 10분만 저장하고 다시 시도
+        thin = all(_empty(b.get(k)) for k in ("history", "estimate", "calendar"))
+        _CACHE[sym] = (time.time(), b, 600 if thin else _TTL)
     return b
+
+
+def _empty(v):
+    return v is None or (hasattr(v, "empty") and v.empty) or (isinstance(v, dict) and not v)
 
 
 def failed(b):
