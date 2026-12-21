@@ -48,9 +48,9 @@ def start_of(h, kw):
 
 
 def _when(sym, h):
-    today = datetime.now(timezone(timedelta(hours=9))).date()
+    now = datetime.now(timezone(timedelta(hours=9)))
     d = h.index[-1]
-    live = d.date() >= today and sym in KR
+    live = d.date() >= now.date() and sym in KR and (now.hour, now.minute) < (15, 40)   # 한국장 마감(15:30) 뒤면 종가
     return d.strftime("%m-%d") + (" 장중·지연" if live else " 종가")
 
 
