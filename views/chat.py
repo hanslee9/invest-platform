@@ -38,7 +38,7 @@ def panel():
              "단가: Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20 (100만 토큰당 입력/출력, Anthropic 요금표).")
     st.session_state["ai_model_keep"] = model                 # 탭을 옮겨도 고른 모델 유지
     hist = _history()
-    box = st.container(height=480, border=True)
+    box = st.container(height=480, border=True, key="ai_chat_box")   # 높이는 app.py CSS가 창 높이에 맞춰 줄임
     with box:
         if not hist:
             tab = context.tab() or "이 화면"

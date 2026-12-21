@@ -16,7 +16,7 @@ from views import news as NV
 from views import watch as W
 
 SUBS = ["① 오늘의 종합 브리핑", "② 헤드라인 뉴스", "③ 기관 리포트 바로가기"]
-MARKET = [("^GSPC", "S&P 500", "pt"), ("^IXIC", "나스닥", "pt"), ("^KS11", "코스피", "pt"), ("^KQ11", "코스닥", "pt"),
+MARKET = [("^GSPC", "S&P 500", "pt"), ("^IXIC", "나스닥", "pt"), ("^DJI", "다우", "pt"), ("^KS11", "코스피", "pt"), ("^KQ11", "코스닥", "pt"),
           ("KRW=X", "원/달러", "원"), ("^TNX", "미국 10년 금리", "%")]
 _AI = {}
 

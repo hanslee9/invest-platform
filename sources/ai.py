@@ -1,5 +1,5 @@
 """Claude(Anthropic API) 호출. Secrets의 ANTHROPIC_API_KEY가 있을 때만 씀. 키 값은 화면·기록에 내보내지 않음.
-모델은 대화창에서 고름(기본 Sonnet 5.5). 사고(thinking)는 자동(adaptive), Opus·Sonnet은 거절(refusal) 시 서버가 다른 모델로 이어 받음."""
+모델은 대화창에서 고름(기본 Haiku 5.5). 사고(thinking)는 자동(adaptive), Opus·Sonnet은 거절(refusal) 시 서버가 다른 모델로 이어 받음."""
 from core.secrets import scrub, secret
 
 # (모델 ID, 화면 이름, 입력 $/100만 토큰, 출력 $/100만 토큰) - 단가 출처: platform.claude.com/docs/en/about-claude/pricing
@@ -8,7 +8,7 @@ MODELS = {
     "claude-sonnet-5-5": ("Sonnet 5.5", 2.00, 10.00),
     "claude-opus-5-5": ("Opus 5.5", 4.00, 20.00),
 }
-DEFAULT = "claude-sonnet-5-5"
+DEFAULT = "claude-haiku-5-5"
 MODEL = DEFAULT                      # 예전 코드와의 호환용 이름
 NO_CREDIT = "충전된 금액이 소진되어 답변드릴 수 없습니다"
 WEB_SEARCH = {"type": "web_search_20260318", "name": "web_search", "max_uses": 3}

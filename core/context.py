@@ -10,6 +10,12 @@ def reset(tab):
     st.session_state[_KEY] = {"tab": tab, "parts": []}
 
 
+def set_tab(tab):
+    """탭 이름만 바꿈(이미 모은 자료, 예: 맨 위 지수 띠는 그대로 둠)."""
+    d = st.session_state.setdefault(_KEY, {"tab": "", "parts": []})
+    d["tab"] = tab
+
+
 def add(kind, text):
     try:
         d = st.session_state.setdefault(_KEY, {"tab": "", "parts": []})

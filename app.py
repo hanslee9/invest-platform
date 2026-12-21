@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-21.chat2"
+APP_VERSION = "2026-12-21.idx1"
 
 
 def _reload_changed_modules():
@@ -28,7 +28,7 @@ def _reload_changed_modules():
 
 _reload_changed_modules()
 
-from views import briefing, calendar, chat, connections, earnings, holdings, macro, market_map, news, rates, valuation, watch
+from views import briefing, calendar, chat, connections, earnings, holdings, indices, macro, market_map, news, rates, valuation, watch
 from core import context
 from views.placeholder import make
 
@@ -44,6 +44,20 @@ div[data-testid="stMetricLabel"] p { font-size:0.85rem; }
 .kpi-v { font-size:1.5rem; font-weight:600; line-height:1.3; }
 .kpi-d { font-size:0.85rem; margin-top:2px; }
 .kpi-c { font-size:0.78rem; color:#808495; margin-top:4px; }
+/* 맨 위 대표지수 띠 */
+.ix-row { display:flex; flex-wrap:wrap; gap:6px 18px; padding:6px 10px; margin:-8px 0 4px; border:1px solid #e6eaea;
+          border-radius:8px; background:#f7fafa; }
+.ix { flex:1 1 120px; min-width:120px; }
+.ix-n { font-size:0.78rem; color:#31333f; }
+.ix-v { font-size:1.05rem; font-weight:600; white-space:nowrap; }
+.ix-c { font-size:0.7rem; color:#808495; }
+/* 첫 화면 탭 목록: 제목 칸 높이를 두 줄로 고정해 줄이 맞게 */
+.cat-t { font-size:1.15rem; font-weight:700; color:#0d7680; line-height:1.3; min-height:2.6em; margin-top:10px; }
+.cat-s { font-size:0.85rem; color:#808495; }
+/* AI 대화창: 창 높이에 맞춰 대화 칸을 줄여 입력칸이 화면 아래 끝(Manage app 단추 자리)까지 내려가지 않게 */
+.st-key-ai_chat_box { height:clamp(200px, calc(100vh - 380px), 480px) !important; }
+/* 페이지 맨 아래에 여백: 끝까지 내리면 내용이 오른쪽 아래 단추에 가리지 않음 */
+div[data-testid="stMainBlockContainer"] { padding-bottom:5rem; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -83,12 +97,12 @@ CATEGORIES = [
 def home():
     st.title("📊 투자 정보 플랫폼")
     st.caption("무료 공개 자료로 만드는 개인용 대시보드 · 카테고리를 하나씩 완성해 갑니다")
-    cols = st.columns(4)
-    for i, (num, name, icon, body) in enumerate(CATEGORIES):
-        done = callable(body)
-        with cols[i % 4]:
-            st.markdown(f"#### {icon} {num}. {name}")
-            st.caption("✅ 사용 가능" if done else "⏳ 준비 중")
+    for start in range(0, len(CATEGORIES), 4):          # 4개씩 한 줄: 줄마다 새 칸이라 세로 위치가 맞음
+        cols = st.columns(4)
+        for col, (num, name, icon, body) in zip(cols, CATEGORIES[start:start + 4]):
+            done = callable(body)
+            col.markdown(f'<div class="cat-t">{icon} {num}. {name}</div>'
+                         f'<div class="cat-s">{"✅ 사용 가능" if done else "⏳ 준비 중"}</div>', unsafe_allow_html=True)
 
 
 pages = {"": [st.Page(home, title="홈", icon="🏠", url_path="home", default=True)]}
@@ -97,7 +111,7 @@ for num, name, icon, body in CATEGORIES:
     fn = body if callable(body) else make(name, body)
 
     def _wrap(fn=fn, num=num, name=name, icon=icon):
-        context.reset(f"{num}. {name}")
+        context.set_tab(f"{num}. {name}")
         st.markdown(f"## {icon} {num}. {name}")
         fn()
 
@@ -112,8 +126,10 @@ if show_chat:
     width = st.sidebar.select_slider("AI 대화창 폭", options=[20, 25, 30, 35, 40], value=25, key="chat_pct")
     main, side = st.columns([100 - width, width], gap="medium")
     with main:
+        indices.render(expanded=pg.title == "홈")
         pg.run()
     with side:
         chat.panel()
 else:
+    indices.render(expanded=pg.title == "홈")
     pg.run()
