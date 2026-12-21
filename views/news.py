@@ -1,4 +1,4 @@
-"""7번 헤드라인 뉴스: 해외·국내 경제 헤드라인을 출처별로 모아 보고, 주제별 흐름과 관심 종목 뉴스를 한 화면에.
+"""3번 뉴스·브리핑 ② 헤드라인 뉴스: 해외·국내 경제 헤드라인을 출처별로 모아 보고, 주제별 흐름과 관심 종목 뉴스를 한 화면에.
 제목·출처·시각·링크만 보여 줌(기사 본문은 가져오지 않음). 15분마다 새로 받음."""
 import re
 import time
@@ -313,7 +313,7 @@ def memos(df, t, summ, sdf, diag):
 # ─────────────────────────────────────────────
 def render():
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
-    raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="news_tickers")
+    raw = st.text_input("관심 종목 (7번과 같은 형식, 쉼표로 구분)", value=default, key="news_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]
 
     with st.spinner("헤드라인을 모으는 중..."):

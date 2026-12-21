@@ -1,4 +1,4 @@
-"""모든 화면 맨 위의 대표지수 5개 띠(현재값·1일 등락)와 기간별 차트(최대 5년). 자료는 Yahoo(yfinance)."""
+"""1번 대표지수: 5개 지수 현재값·1일 등락과 기간별 차트(최대 5년). 자료는 Yahoo(yfinance)."""
 import html
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -105,8 +105,8 @@ def chart(hists):
                "미국과 한국은 쉬는 날이 달라 선이 끊겨 보일 수 있습니다.")
 
 
-def render(expanded=False):
+def render():
     hists = load()
     strip(hists)
-    with st.expander("📈 대표지수 기간별 차트 (최대 5년)", expanded=expanded):
-        chart(hists)
+    st.markdown("")
+    chart(hists)

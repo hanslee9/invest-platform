@@ -1,4 +1,4 @@
-"""6번 기관 보유: 13F를 보는 대표 기관 (SEC CIK 번호). 여기에 한 줄 추가하면 화면에 나옵니다.
+"""9번 기관 보유: 13F를 보는 대표 기관 (SEC CIK 번호). 여기에 한 줄 추가하면 화면에 나옵니다.
 CIK는 SEC EDGAR 회사 검색(https://www.sec.gov/edgar/search/)에서 확인."""
 
 INSTITUTIONS = [

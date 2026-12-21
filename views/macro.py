@@ -1,4 +1,4 @@
-"""1번 거시지표: 성장·물가·고용·소비·교역 (미국·한국)."""
+"""4번 거시지표: 성장·물가·고용·소비·교역 (미국·한국)."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta

@@ -1,4 +1,4 @@
-"""9·10번 시장 지도: Finviz Map처럼 섹터 → 업종 → 종목을 상자로 나눠 그림.
+"""2번 시장 지도(미국·한국 하위 메뉴): Finviz Map처럼 섹터 → 업종 → 종목을 상자로 나눠 그림.
 상자 크기 = 시가총액, 색 = 등락률(내리면 붉은색, 오르면 초록색). 종목에 마우스를 올리면 현재가·등락·시가총액·PER·52주 위치 등이 뜸.
 미국: Yahoo 종목 검색(시세) + 위키백과 S&P 500 구성(GICS 섹터·세부업종). 한국: Yahoo 종목 검색(시세) + Yahoo 검색(한글 이름·업종)."""
 import html
@@ -12,6 +12,7 @@ import streamlit as st
 from config.market_map import (COLOR_RANGE, GICS_SECTOR_KO, KR_MAX, KR_MIN_CAP, US_MIN_CAP,
                                YAHOO_SECTOR_KO, YAHOO_SECTORS)
 from config.watchlist import DEFAULT, NAMES
+from core import context
 from core.secrets import scrub
 from core.ui import NEG, memo_box, show_table
 from sources.yahoo import _num, screen_quotes
@@ -494,3 +495,13 @@ def render_kr():
             f"시가총액 {KR_MIN_CAP / 1e8:,.0f}억 원 이상, 코스피 상위 {KR_MAX['KSC']}개·코스닥 상위 {KR_MAX['KOE']}개, 우선주 제외. "
             "Yahoo 국내 시세는 20분가량 늦을 수 있습니다. 섹터·업종은 Yahoo(모닝스타) 분류입니다. "
             "PER·PBR·52주 범위는 Yahoo가 국내 종목에 주지 않아 관심 종목과 시가총액 상위 40개만 한국투자증권에서 받아 팝업에 보여 줍니다(6시간 저장).")
+
+
+MAP_SUBS = ["🇺🇸 미국 시장 지도", "🇰🇷 한국 시장 지도"]
+
+
+def render():
+    """2번 시장 지도: 미국·한국을 하위 메뉴로. 내용은 예전 9·10번 그대로."""
+    sub = st.segmented_control("보기", MAP_SUBS, default=MAP_SUBS[0], key="map_sub", label_visibility="collapsed") or MAP_SUBS[0]
+    context.add("하위 메뉴", sub)
+    (render_us if sub == MAP_SUBS[0] else render_kr)()

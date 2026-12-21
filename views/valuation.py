@@ -1,4 +1,4 @@
-"""5번 밸류에이션: 시장 전체가 장기 평균 대비 어디쯤인지, 주식 기대수익률(이익수익률)과 금리 비교,
+"""8번 밸류에이션: 시장 전체가 장기 평균 대비 어디쯤인지, 주식 기대수익률(이익수익률)과 금리 비교,
 관심 종목 PER·PBR 등 비교."""
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -95,7 +95,7 @@ def load_stocks(symbols):
             infos[sym], timing[sym] = v, round(sec, 1)
             if err:
                 errs[sym] = err
-    bundles, _ = E.load(symbols)          # 4번과 같은 저장소를 씀 (애널리스트 EPS 예상)
+    bundles, _ = E.load(symbols)          # 7번과 같은 저장소를 씀 (애널리스트 EPS 예상)
     return infos, bundles, errs, timing
 
 
@@ -422,7 +422,7 @@ def memo(ratios, m, rows):
 # ─────────────────────────────────────────────
 def render():
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
-    raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="val_tickers")
+    raw = st.text_input("관심 종목 (7번과 같은 형식, 쉼표로 구분)", value=default, key="val_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]
 
     with st.spinner("시장·종목 자료를 불러오는 중..."):

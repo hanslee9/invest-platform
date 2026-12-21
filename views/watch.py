@@ -1,4 +1,4 @@
-"""8번 관심종목: 내 종목의 가격·기간별 등락을 한 표에, 지수와 수익률 비교, 종목 하나를 고르면
+"""10번 관심종목: 내 종목의 가격·기간별 등락을 한 표에, 지수와 수익률 비교, 종목 하나를 고르면
 실적 일정·밸류에이션·애널리스트·기관(외국인) 보유·최근 뉴스를 한 화면에 모아 봄.
 가격은 Yahoo(일별 종가), 국내 종목 현재가·전일 대비는 한국투자증권."""
 import time
@@ -146,7 +146,7 @@ def kpis(rows, bench_rows, data, today):
     if nxt:
         d, s = nxt[0]
         card(c[3], "다음 실적 발표", f"{E.name_of(s)} {d.month}/{d.day}", f"{(d - today).days}일 뒤",
-             "Yahoo Finance 일정 · 4번 탭과 같은 자료")
+             "Yahoo Finance 일정 · 7번 탭과 같은 자료")
     else:
         card(c[3], "다음 실적 발표", "-", None, "Yahoo Finance 일정")
 
@@ -261,7 +261,7 @@ def one_view(sym, row, b, today):
     c = st.columns(3)
     card(c[0], "PER (최근 12개월 / 내년 예상)",
          f"{V.fx(v['per_t'])} / {V.fx(v['per1'])}", f"PBR {V.fx(v['pbr'], 2)}" if v.get("pbr") else None,
-         ("최근 4개 분기 이익(Yahoo) 기준, 5번 탭과 같은 계산" if kr else "Yahoo 이익·예상치 기준, 5번 탭과 같은 계산"))
+         ("최근 4개 분기 이익(Yahoo) 기준, 8번 탭과 같은 계산" if kr else "Yahoo 이익·예상치 기준, 8번 탭과 같은 계산"))
     if kr:
         ks, _ = E.kis_opinion_summary(sym)
         if ks:
@@ -273,7 +273,7 @@ def one_view(sym, row, b, today):
             card(c[1], "증권사 의견 (90일)", "-", None, "한투 의견을 받지 못함")
         kp = E.kr_data(sym).get("price") or {}
         fr = kr_foreign(kp)
-        card(c[2], "외국인 보유 비율", f"{fr:.1f}%" if fr is not None else "-", None, "보유 주식 ÷ 상장 주식 · 한투, 6번 탭과 같은 계산")
+        card(c[2], "외국인 보유 비율", f"{fr:.1f}%" if fr is not None else "-", None, "보유 주식 ÷ 상장 주식 · 한투, 9번 탭과 같은 계산")
     else:
         r = E.rec_counts(b)
         tgt = v.get("tgt")
@@ -290,9 +290,9 @@ def one_view(sym, row, b, today):
             hd = {}
         ip = hd.get("inst_pct")
         card(c[2], "기관 보유 비율", f"{ip * 100:.1f}%" if ip is not None else "-",
-             f"기관 {hd['inst_count']:,.0f}곳" if hd.get("inst_count") else None, "Yahoo Finance · 6번 탭과 같은 자료")
+             f"기관 {hd['inst_count']:,.0f}곳" if hd.get("inst_count") else None, "Yahoo Finance · 9번 탭과 같은 자료")
 
-    st.markdown("**최근 뉴스** · 7번 탭과 같은 자료")
+    st.markdown("**최근 뉴스** · 3번 탭과 같은 자료")
     df, errs = NV.stock_news(sym)
     x = NV.within(df, 72)
     if not x.empty:
@@ -341,7 +341,7 @@ def memos(rows, bench_rows, data, symbols, today):
 # ─────────────────────────────────────────────
 def render():
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
-    raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="watch_tickers")
+    raw = st.text_input("관심 종목 (7번과 같은 형식, 쉼표로 구분)", value=default, key="watch_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]
     if not symbols:
         st.info("관심 종목을 하나 이상 적어 주세요.")
@@ -388,4 +388,4 @@ def render():
                              for s in symbols])
         show_table(diag)
     st.caption("출처: Yahoo Finance(일별 종가·거래량·실적 일정·애널리스트·기관 보유, yfinance), 한국투자증권 Open API(국내 현재가·"
-               "투자의견·외국인 보유), 뉴스는 7번 탭과 같은 출처. 미국 종목 가격은 실시간이 아닌 최근 거래일 종가입니다.")
+               "투자의견·외국인 보유), 뉴스는 3번 탭과 같은 출처. 미국 종목 가격은 실시간이 아닌 최근 거래일 종가입니다.")

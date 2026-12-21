@@ -1,10 +1,10 @@
 """
 개인용 투자 정보 플랫폼 (Streamlit)
-- 8개 카테고리를 하나씩 붙여 가는 구조. 새 카테고리는 views/ 에 파일을 만들고 아래 CATEGORIES에 한 줄 추가.
+- 10개 카테고리를 하나씩 붙여 가는 구조. 새 카테고리는 views/ 에 파일을 만들고 아래 CATEGORIES에 한 줄 추가.
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-21.idx2"
+APP_VERSION = "2026-12-21.tabs1"
 
 
 def _reload_changed_modules():
@@ -44,7 +44,7 @@ div[data-testid="stMetricLabel"] p { font-size:0.85rem; }
 .kpi-v { font-size:1.5rem; font-weight:600; line-height:1.3; }
 .kpi-d { font-size:0.85rem; margin-top:2px; }
 .kpi-c { font-size:0.78rem; color:#808495; margin-top:4px; }
-/* 맨 위 대표지수 띠 */
+/* 1번 대표지수 띠 */
 .ix-row { display:flex; flex-wrap:wrap; gap:6px 18px; padding:6px 10px; margin:-8px 0 4px; border:1px solid #e6eaea;
           border-radius:8px; background:#f7fafa; }
 .ix { flex:1 1 120px; min-width:120px; }
@@ -80,18 +80,18 @@ def check_password():
 
 check_password()
 
-# (번호, 이름, 아이콘, 화면 함수 또는 준비 중 계획)
+# (번호, 이름, 아이콘, 화면 함수 또는 준비 중 계획, 주소)
 CATEGORIES = [
-    ("1", "거시지표", "🌐", macro.render),
-    ("2", "금리·채권", "📈", rates.render),
-    ("3", "경제 캘린더", "🗓️", calendar.render),
-    ("4", "실적·컨센서스", "🧾", earnings.render),
-    ("5", "밸류에이션", "⚖️", valuation.render),
-    ("6", "기관 보유(13F·DART)", "🏦", holdings.render),
-    ("7", "뉴스·브리핑", "📰", briefing.render),
-    ("8", "관심종목", "⭐", watch.render),
-    ("9", "미국 시장 지도", "🗺️", market_map.render_us),
-    ("10", "한국 시장 지도", "🧭", market_map.render_kr),
+    ("1", "대표지수", "📉", indices.render, "indices"),
+    ("2", "시장 지도", "🗺️", market_map.render, "maps"),
+    ("3", "뉴스·브리핑", "📰", briefing.render, "news"),
+    ("4", "거시지표", "🌐", macro.render, "macro"),
+    ("5", "금리·채권", "📈", rates.render, "rates"),
+    ("6", "경제 캘린더", "🗓️", calendar.render, "calendar"),
+    ("7", "실적·컨센서스", "🧾", earnings.render, "earnings"),
+    ("8", "밸류에이션", "⚖️", valuation.render, "valuation"),
+    ("9", "기관 보유(13F·DART)", "🏦", holdings.render, "holdings"),
+    ("10", "관심종목", "⭐", watch.render, "watch"),
 ]
 
 
@@ -100,7 +100,7 @@ def home():
     st.caption("무료 공개 자료로 만드는 개인용 대시보드 · 카테고리를 하나씩 완성해 갑니다")
     for start in range(0, len(CATEGORIES), 4):          # 4개씩 한 줄: 줄마다 새 칸이라 세로 위치가 맞음
         cols = st.columns(4)
-        for col, (num, name, icon, body) in zip(cols, CATEGORIES[start:start + 4]):
+        for col, (num, name, icon, body, _) in zip(cols, CATEGORIES[start:start + 4]):
             done = callable(body)
             col.markdown(f'<div class="cat-t">{icon} {num}. {name}</div>'
                          f'<div class="cat-s">{"✅ 사용 가능" if done else "⏳ 준비 중"}</div>', unsafe_allow_html=True)
@@ -108,7 +108,7 @@ def home():
 
 pages = {"": [st.Page(home, title="홈", icon="🏠", url_path="home", default=True)]}
 cat_pages = []
-for num, name, icon, body in CATEGORIES:
+for num, name, icon, body, slug in CATEGORIES:
     fn = body if callable(body) else make(name, body)
 
     def _wrap(fn=fn, num=num, name=name, icon=icon):
@@ -116,7 +116,7 @@ for num, name, icon, body in CATEGORIES:
         st.markdown(f"## {icon} {num}. {name}")
         fn()
 
-    cat_pages.append(st.Page(_wrap, title=f"{num}. {name}", icon=icon, url_path=f"c{num}"))
+    cat_pages.append(st.Page(_wrap, title=f"{num}. {name}", icon=icon, url_path=slug))
 pages["카테고리"] = cat_pages
 pages["설정"] = [st.Page(connections.render, title="자료 연결 점검", icon="⚙️", url_path="connections")]
 
@@ -127,10 +127,8 @@ if show_chat:
     width = st.sidebar.select_slider("AI 대화창 폭", options=[20, 25, 30, 35, 40], value=25, key="chat_pct")
     main, side = st.columns([100 - width, width], gap="medium")
     with main:
-        indices.render(expanded=pg.title == "홈")
         pg.run()
     with side:
         chat.panel()
 else:
-    indices.render(expanded=pg.title == "홈")
     pg.run()

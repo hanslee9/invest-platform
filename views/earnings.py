@@ -1,4 +1,4 @@
-"""4번 실적·컨센서스: 관심 종목의 실적 발표일, 예상치, 최근 실적과 예상 비교, 예상치 변화."""
+"""7번 실적·컨센서스: 관심 종목의 실적 발표일, 예상치, 최근 실적과 예상 비교, 예상치 변화."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta

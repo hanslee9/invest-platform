@@ -1,4 +1,4 @@
-"""6번 기관 보유: 대표 기관의 미국 주식 보유(13F, 분기)와 지난 분기 대비 변화, 관심 종목을 어느 기관이 늘리고 줄였는지,
+"""9번 기관 보유: 대표 기관의 미국 주식 보유(13F, 분기)와 지난 분기 대비 변화, 관심 종목을 어느 기관이 늘리고 줄였는지,
 관심 종목별 기관 보유 비율(Yahoo), 국내 종목 외국인·기관 수급(한국투자증권)."""
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -402,7 +402,7 @@ def memo(mx, kr_rows):
 # ─────────────────────────────────────────────
 def render():
     default = st.session_state.get("earn_tickers") or ", ".join(s for s, _ in DEFAULT)
-    raw = st.text_input("관심 종목 (4번과 같은 형식, 쉼표로 구분)", value=default, key="hold_tickers")
+    raw = st.text_input("관심 종목 (7번과 같은 형식, 쉼표로 구분)", value=default, key="hold_tickers")
     symbols = list(dict.fromkeys(x.strip().upper() for x in raw.split(",") if x.strip()))[:20]
 
     with st.spinner("SEC 13F 공시를 불러오는 중... (처음에는 30초 정도 걸릴 수 있습니다)"):

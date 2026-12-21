@@ -10,13 +10,13 @@ from core.secrets import scrub, secret
 from core.ui import show_table
 
 CHECKS = [
-    ("FRED", ["FRED_API_KEY"], "미국 지표·금리 (1~3번)"),
-    ("한국은행 ECOS", ["ECOS_API_KEY"], "한국 기준금리·국고채 일별 (2번)"),
-    ("한국투자증권", ["KIS_APP_KEY", "KIS_APP_SECRET"], "국내 종목 시세·투자의견·추정실적·수급 (4번) — 조회만 사용"),
-    ("OpenDART", ["DART_API_KEY"], "국내 종목 분기 실적·공시 (4번)"),
-    ("KOSIS", ["KOSIS_API_KEY"], "국내 통계 (1·3번 보완 예정)"),
-    ("KRX", ["KRX_API_KEY"], "국내 종목 일별 시세·시가총액 (5·8번 예정)"),
-    ("SEC EDGAR(13F)", [], "미국 기관 보유 13F (6번) — 키 불필요, SEC_USER_AGENT는 선택"),
+    ("FRED", ["FRED_API_KEY"], "미국 지표·금리 (4~6번)"),
+    ("한국은행 ECOS", ["ECOS_API_KEY"], "한국 기준금리·국고채 일별 (5번)"),
+    ("한국투자증권", ["KIS_APP_KEY", "KIS_APP_SECRET"], "국내 종목 시세·투자의견·추정실적·수급 (7번) — 조회만 사용"),
+    ("OpenDART", ["DART_API_KEY"], "국내 종목 분기 실적·공시 (7번)"),
+    ("KOSIS", ["KOSIS_API_KEY"], "국내 통계 (4·6번 보완 예정)"),
+    ("KRX", ["KRX_API_KEY"], "국내 종목 일별 시세·시가총액 (8·10번 예정)"),
+    ("SEC EDGAR(13F)", [], "미국 기관 보유 13F (9번) — 키 불필요, SEC_USER_AGENT는 선택"),
 ]
 
 

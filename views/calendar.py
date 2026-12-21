@@ -1,4 +1,4 @@
-"""3번 경제 캘린더: FOMC·금통위, 미국·한국 주요 지표 발표 일정 (모두 한국시간)."""
+"""6번 경제 캘린더: FOMC·금통위, 미국·한국 주요 지표 발표 일정 (모두 한국시간)."""
 import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -92,7 +92,7 @@ def _next_event(kind, after):
 
 
 # ─────────────────────────────────────────────
-# 최근 값 (1·2번 탭과 같은 자료, 같은 저장소)
+# 최근 값 (4·5번 탭과 같은 자료, 같은 저장소)
 # ─────────────────────────────────────────────
 def load_values():
     data, _, _ = macro.load(3)

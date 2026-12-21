@@ -23,21 +23,20 @@
 
 | 번호 | 탭 | 파일 | 주요 내용 | 자료원 |
 |---|---|---|---|---|
-| 1 | 거시지표 | `views/macro.py` | 물가·고용·성장·소비/생산/교역(미국·한국), 자동 메모 | FRED, OECD |
-| 2 | 금리·채권 | `views/rates.py` | 수익률 곡선, 장단기 금리차, 한미 10년 금리, 정책금리, 신용 스프레드·실질금리 | FRED, ECOS(키 있으면 한국 국고채 곡선) |
-| 3 | 경제 캘린더 | `views/calendar.py` | FOMC·금통위, 미국·한국 주요 지표 발표일(한국시간), 최근 결과 | `config/calendar_events.py`(공식 일정 직접 입력), FRED 발표 일정 |
-| 4 | 실적·컨센서스 | `views/earnings.py` | 실적 발표일, 가이던스·컨센서스·실적 비교(매출·매출총이익·EPS), EPS 서프라이즈, 예상치 변화, 애널리스트 의견(3개월·1개월·1주·하루 전) | Yahoo(yfinance), 한투(국내 투자의견·추정실적), `config/guidance.py` |
-| 5 | 밸류에이션 | `views/valuation.py` | 시가총액/GDP·토빈 Q 장기 위치, 이익수익률 vs 금리, 관심 종목 PER·PBR·PEG·52주 위치 | FRED, Yahoo, 한투 |
-| 6 | 기관 보유 | `views/holdings.py` | 대표 기관 13F 분기 변화(보류), 관심 종목 기관 보유(Yahoo), 국내 외국인 보유·수급 | SEC EDGAR(차단), Yahoo, 한투 |
-| 7 | 뉴스·브리핑 | `views/briefing.py` (하위 메뉴), `views/news.py` (②) | ① 오늘의 종합 브리핑: 지수·환율·금리 한 줄, 핵심 이슈 3~5개(API 키 있으면 Claude 요약, 없으면 주제별 규칙 요약), 관심 종목 뉴스 ② 헤드라인 뉴스: 주제별 헤드라인 수, 출처별 최신 헤드라인, 관심 종목 뉴스 ③ 기관 리포트 바로가기: 증권사·공공기관·민간 연구소·포털/해외 4열 | 언론사 RSS, Google 뉴스 RSS, yfinance, 한투 뉴스 제목, Claude(선택), `config/briefing_links.py` |
-| 8 | 관심종목 | `views/watch.py` | 기간별 등락표, 등락 지도, 지수 대비 수익률, 종목 하나 자세히(4~7번 핵심 수치) | Yahoo 일별 가격, 한투(국내 현재가) |
-| 9 | 미국 시장 지도 | `views/market_map.py` (`render_us`) | Finviz Map 형식: GICS 섹터 → 세부업종 → 종목 상자, 크기=시가총액, 색=1일/52주 등락, 마우스 팝업(현재가·시가총액·PER·PBR·52주·애널리스트·배당), 섹터 요약, 많이 오른/내린 종목 | Yahoo 종목 검색(yfinance screen), 위키백과 S&P 500 구성 |
-| 10 | 한국 시장 지도 | `views/market_map.py` (`render_kr`) | 코스피·코스닥 섹터 → 종목 상자, 한글 이름, 팝업에 PER·PBR·52주(한투) | Yahoo 종목 검색·검색(한국어), 한투(관심 종목·상위 40개) |
-| 전체 | 대표지수 띠·차트 | `views/indices.py`, `config/benchmarks.py` | 모든 화면 맨 위에 S&P 500·나스닥·다우·코스피·코스닥 현재값과 1일 등락. 아래 펼침에 기간별 차트(1·3·6개월, 연초 이후, 1·3·5년), '5개 비교'(시작=100) 또는 지수 하나의 실제 값. 홈에서는 펼쳐 둠 | Yahoo |
+| 1 | 대표지수 | `views/indices.py`, `config/benchmarks.py` | S&P 500·나스닥·다우·코스피·코스닥 현재값·1일 등락, 기간별 차트(1·3·6개월, 연초 이후, 1·3·5년), '5개 비교'(시작=100) 또는 지수 하나의 실제 값, 마우스 팝업 | Yahoo 일별 종가 |
+| 2 | 시장 지도 | `views/market_map.py` (`render` 하위 메뉴: `render_us`·`render_kr`) | 미국: Finviz Map 형식: GICS 섹터 → 세부업종 → 종목 상자, 크기=시가총액, 색=1일/52주 등락, 마우스 팝업(현재가·시가총액·PER·PBR·52주·애널리스트·배당), 섹터 요약, 많이 오른/내린 종목 / 한국: 코스피·코스닥 섹터 → 종목 상자, 한글 이름, 팝업에 PER·PBR·52주(한투) | Yahoo 종목 검색(yfinance screen), 위키백과 S&P 500 구성 |
+| 3 | 뉴스·브리핑 | `views/briefing.py` (하위 메뉴), `views/news.py` (②) | ① 오늘의 종합 브리핑: 지수·환율·금리 한 줄, 핵심 이슈 3~5개(API 키 있으면 Claude 요약, 없으면 주제별 규칙 요약), 관심 종목 뉴스 ② 헤드라인 뉴스: 주제별 헤드라인 수, 출처별 최신 헤드라인, 관심 종목 뉴스 ③ 기관 리포트 바로가기: 증권사·공공기관·민간 연구소·포털/해외 4열 | 언론사 RSS, Google 뉴스 RSS, yfinance, 한투 뉴스 제목, Claude(선택), `config/briefing_links.py` |
+| 4 | 거시지표 | `views/macro.py` | 물가·고용·성장·소비/생산/교역(미국·한국), 자동 메모 | FRED, OECD |
+| 5 | 금리·채권 | `views/rates.py` | 수익률 곡선, 장단기 금리차, 한미 10년 금리, 정책금리, 신용 스프레드·실질금리 | FRED, ECOS(키 있으면 한국 국고채 곡선) |
+| 6 | 경제 캘린더 | `views/calendar.py` | FOMC·금통위, 미국·한국 주요 지표 발표일(한국시간), 최근 결과 | `config/calendar_events.py`(공식 일정 직접 입력), FRED 발표 일정 |
+| 7 | 실적·컨센서스 | `views/earnings.py` | 실적 발표일, 가이던스·컨센서스·실적 비교(매출·매출총이익·EPS), EPS 서프라이즈, 예상치 변화, 애널리스트 의견(3개월·1개월·1주·하루 전) | Yahoo(yfinance), 한투(국내 투자의견·추정실적), `config/guidance.py` |
+| 8 | 밸류에이션 | `views/valuation.py` | 시가총액/GDP·토빈 Q 장기 위치, 이익수익률 vs 금리, 관심 종목 PER·PBR·PEG·52주 위치 | FRED, Yahoo, 한투 |
+| 9 | 기관 보유 | `views/holdings.py` | 대표 기관 13F 분기 변화(보류), 관심 종목 기관 보유(Yahoo), 국내 외국인 보유·수급 | SEC EDGAR(차단), Yahoo, 한투 |
+| 10 | 관심종목 | `views/watch.py` | 기간별 등락표, 등락 지도, 지수 대비 수익률, 종목 하나 자세히(7~9번 핵심 수치) | Yahoo 일별 가격, 한투(국내 현재가) |
 | 전체 | AI 대화창 | `views/chat.py`, `core/context.py` | 모든 탭 오른쪽. 탭을 옮겨도 대화 유지, 질문 때 현재 화면의 수치·표·헤드라인을 함께 넘김(카드·표·메모가 그려질 때 자동 수집), 필요하면 웹 검색, 모델 선택(Haiku 기본·Sonnet·Opus 5.5)과 질문당 예상 요금, 키 없음·잔액 부족이면 '충전된 금액이 소진되어 답변드릴 수 없습니다' | Claude(`ANTHROPIC_API_KEY` 필요) |
 | 설정 | 자료 연결 점검 | `views/connections.py` | 키가 들어 있는지, 실제로 응답하는지 확인(키 값은 보이지 않음) | 전체 |
 
-관심 종목은 4번에서 바꾸면 같은 접속 안에서 5~8번이 그 목록을 이어받습니다. 기본값은 `config/watchlist.py`.
+관심 종목은 7번에서 바꾸면 같은 접속 안에서 8~10번·3번이 그 목록을 이어받습니다. 기본값은 `config/watchlist.py`.
 
 ---
 
@@ -65,27 +64,28 @@ sources/                   자료원별 접속 코드 (화면 코드는 없음)
 
 config/                    바꿀 일이 있는 목록·설정 (코드를 몰라도 여기만 고치면 됨)
   watchlist.py             관심 종목 기본값과 한글 이름
-  macro_indicators.py      1번 지표 목록
-  rates_series.py          2번 금리 시리즈 코드
-  calendar_events.py       3번 일정표 (매년 갱신, 확인 출처 기록)
-  guidance.py              4번 회사 가이던스 (실적 발표 뒤 직접 입력)
-  institutions.py          6번 대표 기관(CIK)과 종목 CUSIP
-  news_feeds.py            7번 RSS 주소, 주제 낱말, 주의 낱말
-  benchmarks.py            8번 비교 지수
-  market_map.py            9·10번 섹터 한글 이름, 색 범위, 종목 수·시가총액 하한
-  briefing_links.py        7번 ③ 기관 리포트 주소 (2026-12-21 점검 결과 포함)
+  macro_indicators.py      4번 지표 목록
+  rates_series.py          5번 금리 시리즈 코드
+  calendar_events.py       6번 일정표 (매년 갱신, 확인 출처 기록)
+  guidance.py              7번 회사 가이던스 (실적 발표 뒤 직접 입력)
+  institutions.py          9번 대표 기관(CIK)과 종목 CUSIP
+  news_feeds.py            3번 RSS 주소, 주제 낱말, 주의 낱말
+  benchmarks.py            1번 대표지수·10번 비교 지수
+  market_map.py            2번 섹터 한글 이름, 색 범위, 종목 수·시가총액 하한
+  briefing_links.py        3번 ③ 기관 리포트 주소 (2026-12-21 점검 결과 포함)
 
 views/                     탭 화면 (탭 하나 = 파일 하나, render() 함수)
   macro.py rates.py calendar.py earnings.py valuation.py holdings.py news.py watch.py
-  market_map.py            9·10번 시장 지도 (render_us, render_kr)
-  briefing.py              7번 뉴스·브리핑 하위 메뉴
+  indices.py               1번 대표지수 (지수 띠, 기간별 차트)
+  market_map.py            2번 시장 지도 (render 하위 메뉴, render_us, render_kr)
+  briefing.py              3번 뉴스·브리핑 하위 메뉴
   chat.py                  앱 전체 오른쪽 AI 대화창
   connections.py           자료 연결 점검
   placeholder.py           준비 중 탭 자리 (지금은 안 씀)
 
 scripts/fetch_13f.py       13F를 받아 data/13f/<CIK>.json으로 저장 (--push로 GitHub에 올림)
 .github/workflows/fetch-13f.yml   위 스크립트를 GitHub Actions에서 수동 실행 (SEC 차단으로 자동 실행은 꺼 둠)
-data/13f/                  저장된 13F 파일 (있으면 6번이 먼저 읽음)
+data/13f/                  저장된 13F 파일 (있으면 9번이 먼저 읽음)
 ```
 
 ---
@@ -96,15 +96,15 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 
 | Secrets 이름 | 자료원 | 쓰는 곳 | 없을 때 |
 |---|---|---|---|
-| `FRED_API_KEY` | FRED (미국 연준 세인트루이스) | 1·2·3·5번 | 키 없는 공개 주소로 받음 |
-| `ECOS_API_KEY` | 한국은행 ECOS | 2번 한국 국고채 곡선 | 한국 금리는 OECD 월평균만 |
-| `KIS_APP_KEY`, `KIS_APP_SECRET` | 한국투자증권 Open API | 4·5·6·7·8번 국내 종목 | 국내 종목은 Yahoo만 |
-| `DART_API_KEY` | OpenDART | 4번 국내 실적(해외 서버에서 막힘) | 영향 없음 |
+| `FRED_API_KEY` | FRED (미국 연준 세인트루이스) | 4·5·6·8번 | 키 없는 공개 주소로 받음 |
+| `ECOS_API_KEY` | 한국은행 ECOS | 5번 한국 국고채 곡선 | 한국 금리는 OECD 월평균만 |
+| `KIS_APP_KEY`, `KIS_APP_SECRET` | 한국투자증권 Open API | 3·7·8·9·10번 국내 종목 | 국내 종목은 Yahoo만 |
+| `DART_API_KEY` | OpenDART | 7번 국내 실적(해외 서버에서 막힘) | 영향 없음 |
 | `KOSIS_API_KEY` | 통계청 KOSIS | 연결 점검만 | 영향 없음 |
 | `KRX_API_KEY` | KRX Open API | 연결 점검만 (키 없음) | 영향 없음 |
-| `SEC_USER_AGENT` | SEC EDGAR 요청 머리글(이름·연락처) | 6번 13F | SEC가 거절 |
+| `SEC_USER_AGENT` | SEC EDGAR 요청 머리글(이름·연락처) | 9번 13F | SEC가 거절 |
 | `APP_PASSWORD` | (앱 자체) | 접속 비밀번호 | 비밀번호 없이 열림 |
-| `ANTHROPIC_API_KEY` | Anthropic API (Claude) | 7번 종합 브리핑 요약, AI 대화창 (쓴 만큼 요금) | 브리핑은 규칙 기반 요약, 대화창은 '충전된 금액이 소진되어…' 답변 |
+| `ANTHROPIC_API_KEY` | Anthropic API (Claude) | 3번 종합 브리핑 요약, AI 대화창 (쓴 만큼 요금) | 브리핑은 규칙 기반 요약, 대화창은 '충전된 금액이 소진되어…' 답변 |
 
 키가 필요 없는 자료원: Yahoo(yfinance), OECD, SEC EDGAR, 언론사·Google 뉴스 RSS, 위키백과.
 
@@ -117,12 +117,12 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 
 | 항목 | 상태 | 영향과 대신 쓰는 것 |
 |---|---|---|
-| SEC 13F (6번 ①) | **보류.** Streamlit Cloud와 GitHub Actions 모두 SEC가 403으로 거절(클라우드 서버 차단) | Yahoo 상위 보유 기관 변화로 대신 표시. 개인 PC에서 `python scripts/fetch_13f.py --push`로 받아 올리면 앱이 그 파일을 읽음 |
+| SEC 13F (9번 ①) | **보류.** Streamlit Cloud와 GitHub Actions 모두 SEC가 403으로 거절(클라우드 서버 차단) | Yahoo 상위 보유 기관 변화로 대신 표시. 개인 PC에서 `python scripts/fetch_13f.py --push`로 받아 올리면 앱이 그 파일을 읽음 |
 | DART | 해외 서버(Streamlit Cloud)에서 막힘 | 국내 실적은 Yahoo 분기 손익과 한투 추정실적 사용 |
 | ECOS | 최근 점검에서는 연결됨(12-18 기준금리 3.25% 받음). 해외 서버라 막힐 때가 있음 | 막히면 한국 금리는 OECD 월평균 |
 | KRX | 키를 받지 못해 연결 안 됨 | 국내 가격은 한투·Yahoo |
 | 한투 손익계산서 | "호출 전처리 오류"(OPSQ0001)로 거절 | 부르지 않음. Yahoo 분기 손익 사용 |
-| 한투 현재가 vs 거래소 종가 | 장 마감 뒤 몇백~천 원 차이 (예: 12-18 삼성전자 177,800원 vs 178,100원). 원인 미확인 | 8번 표 아래 안내. 30% 넘게 다르면 Yahoo만 씀 |
+| 한투 현재가 vs 거래소 종가 | 장 마감 뒤 몇백~천 원 차이 (예: 12-18 삼성전자 177,800원 vs 178,100원). 원인 미확인 | 10번 표 아래 안내. 30% 넘게 다르면 Yahoo만 씀 |
 | 한투 호출 한도 | 초당 한도를 넘으면 거절 | 0.3초 간격, 재시도, 실패 시 5분만 저장 |
 | 한국경제 RSS | 클라우드 서버에 403 | Google 뉴스(site:hankyung.com)로 받음 |
 | Yahoo | 가끔 빈 자료를 오류 없이 줌 | 빈 결과는 10분만 저장하고 다시 시도 |
@@ -158,7 +158,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 - **지표·금리 시리즈:** `config/macro_indicators.py`, `config/rates_series.py`에 FRED 코드와 이름 추가.
 - **경제 일정:** 매년 `config/calendar_events.py`에 새 일정 입력. 끝나기 60일 전부터 화면에 "갱신 필요" 메모가 뜸.
 - **가이던스:** 실적 발표 뒤 `config/guidance.py`에 회사 발표값 입력.
-- **뉴스 출처·주제:** `config/news_feeds.py`의 `FEEDS`(구분, 이름, 주소), `TOPICS`, `ALERT_WORDS` 수정. 안 되는 출처는 7번 진단 표에 이유가 나옴.
+- **뉴스 출처·주제:** `config/news_feeds.py`의 `FEEDS`(구분, 이름, 주소), `TOPICS`, `ALERT_WORDS` 수정. 안 되는 출처는 3번 ② 진단 표에 이유가 나옴.
 - **비교 지수:** `config/benchmarks.py`.
 - **기관 리포트 링크:** `config/briefing_links.py` (주소가 바뀌면 여기만).
 - **시장 지도:** 색 범위(±3%, ±50%), 국내 종목 수·시가총액 하한은 `config/market_map.py`.

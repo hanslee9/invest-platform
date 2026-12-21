@@ -1,4 +1,4 @@
-"""2번 금리·채권: 기준금리, 국채 금리, 수익률 곡선, 장단기 금리차, 한미 금리차, 신용 스프레드."""
+"""5번 금리·채권: 기준금리, 국채 금리, 수익률 곡선, 장단기 금리차, 한미 금리차, 신용 스프레드."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta

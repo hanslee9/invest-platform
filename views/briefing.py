@@ -1,4 +1,4 @@
-"""7번 뉴스·브리핑: ① 오늘의 종합 브리핑 ② 헤드라인 뉴스(기존 7번) ③ 기관 리포트 바로가기.
+"""3번 뉴스·브리핑: ① 오늘의 종합 브리핑 ② 헤드라인 뉴스 ③ 기관 리포트 바로가기.
 종합 브리핑의 핵심 이슈는 ANTHROPIC_API_KEY가 있으면 Claude가 헤드라인 제목으로 요약하고, 없으면 주제별로 많이 나온 헤드라인을 묶어 보여 줌."""
 import html
 import time
@@ -127,7 +127,7 @@ def watch_news(watch):
     x = pd.concat(rows) if rows else d
     x = x.assign(언론사=[f"{n} · {p}" for n, p in zip(x["이름"], x["언론사"])])
     NV.lines(x, n=2 * len(watch), mark_alert=True)
-    st.caption("종목마다 최근 3일 가장 새 뉴스 2건 · 🔴 = 하향·급락·소송 같은 낱말이 든 제목 · 7번 ② 헤드라인 뉴스와 같은 자료")
+    st.caption("종목마다 최근 3일 가장 새 뉴스 2건 · 🔴 = 하향·급락·소송 같은 낱말이 든 제목 · 3번 ② 헤드라인 뉴스와 같은 자료")
 
 
 def summary_page():
