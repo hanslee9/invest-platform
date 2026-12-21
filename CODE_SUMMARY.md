@@ -33,7 +33,7 @@
 | 8 | 관심종목 | `views/watch.py` | 기간별 등락표, 등락 지도, 지수 대비 수익률, 종목 하나 자세히(4~7번 핵심 수치) | Yahoo 일별 가격, 한투(국내 현재가) |
 | 9 | 미국 시장 지도 | `views/market_map.py` (`render_us`) | Finviz Map 형식: GICS 섹터 → 세부업종 → 종목 상자, 크기=시가총액, 색=1일/52주 등락, 마우스 팝업(현재가·시가총액·PER·PBR·52주·애널리스트·배당), 섹터 요약, 많이 오른/내린 종목 | Yahoo 종목 검색(yfinance screen), 위키백과 S&P 500 구성 |
 | 10 | 한국 시장 지도 | `views/market_map.py` (`render_kr`) | 코스피·코스닥 섹터 → 종목 상자, 한글 이름, 팝업에 PER·PBR·52주(한투) | Yahoo 종목 검색·검색(한국어), 한투(관심 종목·상위 40개) |
-| 전체 | AI 대화창 | `views/chat.py`, `core/context.py` | 모든 탭 오른쪽. 탭을 옮겨도 대화 유지, 질문 때 현재 화면의 수치·표·헤드라인을 함께 넘김(카드·표·메모가 그려질 때 자동 수집), 필요하면 웹 검색 | Claude(`ANTHROPIC_API_KEY` 필요) |
+| 전체 | AI 대화창 | `views/chat.py`, `core/context.py` | 모든 탭 오른쪽. 탭을 옮겨도 대화 유지, 질문 때 현재 화면의 수치·표·헤드라인을 함께 넘김(카드·표·메모가 그려질 때 자동 수집), 필요하면 웹 검색, 모델 선택(Haiku·Sonnet 기본·Opus 5.5)과 질문당 예상 요금, 키 없음·잔액 부족이면 '충전된 금액이 소진되어 답변드릴 수 없습니다' | Claude(`ANTHROPIC_API_KEY` 필요) |
 | 설정 | 자료 연결 점검 | `views/connections.py` | 키가 들어 있는지, 실제로 응답하는지 확인(키 값은 보이지 않음) | 전체 |
 
 관심 종목은 4번에서 바꾸면 같은 접속 안에서 5~8번이 그 목록을 이어받습니다. 기본값은 `config/watchlist.py`.
@@ -60,7 +60,7 @@ sources/                   자료원별 접속 코드 (화면 코드는 없음)
   sec.py                   SEC EDGAR 13F
   news.py                  RSS 읽기(RSS 2.0·Atom), Yahoo 종목 뉴스, 한투 뉴스 제목
   sp500.py                 위키백과 S&P 500 구성 종목과 GICS 섹터·세부업종
-  ai.py                    Claude(Anthropic API) 호출: claude-opus-5-5, 자동 사고, 거절 시 다른 모델로 이어 받기, 웹 검색
+  ai.py                    Claude(Anthropic API) 호출: 모델 3종·단가표(기본 Sonnet 5.5), 자동 사고, 거절 시 다른 모델로 이어 받기(Haiku 제외), 웹 검색, 요금 계산, 잔액 부족 안내
 
 config/                    바꿀 일이 있는 목록·설정 (코드를 몰라도 여기만 고치면 됨)
   watchlist.py             관심 종목 기본값과 한글 이름
@@ -103,7 +103,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 | `KRX_API_KEY` | KRX Open API | 연결 점검만 (키 없음) | 영향 없음 |
 | `SEC_USER_AGENT` | SEC EDGAR 요청 머리글(이름·연락처) | 6번 13F | SEC가 거절 |
 | `APP_PASSWORD` | (앱 자체) | 접속 비밀번호 | 비밀번호 없이 열림 |
-| `ANTHROPIC_API_KEY` | Anthropic API (Claude) | 7번 종합 브리핑 요약, AI 대화창 (쓴 만큼 요금) | 브리핑은 규칙 기반 요약, 대화창은 안내만 |
+| `ANTHROPIC_API_KEY` | Anthropic API (Claude) | 7번 종합 브리핑 요약, AI 대화창 (쓴 만큼 요금) | 브리핑은 규칙 기반 요약, 대화창은 '충전된 금액이 소진되어…' 답변 |
 
 키가 필요 없는 자료원: Yahoo(yfinance), OECD, SEC EDGAR, 언론사·Google 뉴스 RSS, 위키백과.
 

@@ -28,8 +28,17 @@ def _api_messages(hist, question, tab, ctx):
 def panel():
     st.markdown("<div style='font-weight:700;font-size:15px;color:#0d7680;margin:2px 0 6px;'>🤖 AI 대화</div>",
                 unsafe_allow_html=True)
+    ids = list(ai.MODELS)
+    if st.session_state.get("ai_model_keep") not in ids:
+        st.session_state["ai_model_keep"] = ai.DEFAULT
+    model = st.selectbox(
+        "모델", ids, index=ids.index(st.session_state["ai_model_keep"]), key="ai_model",
+        format_func=lambda m: f"{ai.MODELS[m][0]} · 질문당 약 ${ai.est_cost(m):.3f}",
+        help="질문 한 번(화면 자료 포함 입력 약 8천 토큰, 출력 약 1천5백 토큰) 예상 요금. 웹 검색을 쓰면 검색 1회당 $0.01이 더 듭니다. "
+             "단가: Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20 (100만 토큰당 입력/출력, Anthropic 요금표).")
+    st.session_state["ai_model_keep"] = model                 # 탭을 옮겨도 고른 모델 유지
     hist = _history()
-    box = st.container(height=520, border=True)
+    box = st.container(height=480, border=True)
     with box:
         if not hist:
             tab = context.tab() or "이 화면"
@@ -37,27 +46,32 @@ def panel():
                        "'오늘 헤드라인에서 금리 관련 내용만 요약해 줘'")
         for role, text in hist:
             with st.chat_message(role):
-                st.markdown(text)
+                st.markdown(text, unsafe_allow_html=role == "assistant" and "<small>" in text)
     has_key = ai.available()
-    q = st.chat_input("무엇이든 물어보세요" if has_key else "API 키를 넣으면 쓸 수 있습니다", key="ai_chat_input",
-                      disabled=not has_key)
-    if q and has_key:
+    q = st.chat_input("무엇이든 물어보세요", key="ai_chat_input")
+    if q:
         tab, ctx = context.tab(), context.text()
+        used = {}
         with box:
             with st.chat_message("user"):
                 st.markdown(q)
             with st.chat_message("assistant"):
                 with st.spinner("답을 만드는 중..."):
-                    ans, err = ai.ask(_api_messages(hist, q, tab, ctx), SYSTEM_CHAT, effort="low", web=True)
+                    ans, err = ai.ask(_api_messages(hist, q, tab, ctx), SYSTEM_CHAT, effort="low", web=True,
+                                      model=model, usage=used)
         hist.append(("user", q))
-        hist.append(("assistant", ans if ans else f"⚠️ {err}"))
+        if ans:
+            cost = ai.cost_of(model, used)
+            hist.append(("assistant", ans + f"\n\n<small>{ai.MODELS[model][0]} · 이번 답변 약 ${cost:.4f}</small>"))
+        else:
+            hist.append(("assistant", err if err == ai.NO_CREDIT else f"⚠️ {err}"))
         st.rerun()
     c1, c2 = st.columns(2)
     if hist and c1.button("대화 지우기", key="ai_chat_reset", width="stretch"):
         st.session_state["ai_chat"] = []
         st.rerun()
     if has_key:
-        st.caption(f"Claude({ai.MODEL}) · 필요하면 웹 검색 · 질문마다 API 사용료가 듭니다. 투자 권유가 아닌 정보 제공용입니다.")
+        st.caption("필요하면 웹 검색 · 질문마다 API 사용료가 듭니다(충전된 금액에서 빠짐). 투자 권유가 아닌 정보 제공용입니다.")
     else:
-        st.caption("AI 대화를 쓰려면 Streamlit Cloud → 앱 → Settings → Secrets에 ANTHROPIC_API_KEY를 넣어 주세요. "
-                   "키는 Anthropic Console(console.anthropic.com)에서 만들고, 쓴 만큼 요금이 듭니다.")
+        st.caption("API 키가 없어 답변은 나오지 않습니다. Streamlit Cloud → 앱 → Settings → Secrets에 ANTHROPIC_API_KEY를 넣으면 "
+                   "답합니다(키는 console.anthropic.com, 쓴 만큼 충전 금액에서 빠짐).")

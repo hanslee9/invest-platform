@@ -94,12 +94,14 @@ def ai_issues(df, market_txt, watch_names):
         user = (f"<시장_수치>\n{market_txt}\n</시장_수치>\n<관심_종목>{', '.join(watch_names)}</관심_종목>\n"
                 f"<헤드라인>\n{_headline_text(df)}\n</헤드라인>\n오늘의 핵심 이슈를 정리해 주세요.")
         with st.spinner("Claude가 헤드라인을 읽고 요약하는 중... (30초 안팎)"):
-            text, err = ai.ask([{"role": "user", "content": user}], SYSTEM_BRIEF, effort="medium")
+            text, err = ai.ask([{"role": "user", "content": user}], SYSTEM_BRIEF, effort="medium",
+                               model=st.session_state.get("ai_model_keep", ai.DEFAULT))
         from datetime import datetime, timedelta, timezone
         _AI[key] = (text, err, datetime.now(timezone(timedelta(hours=9))).strftime("%m-%d %H:%M"))
     text, err, when = _AI[key]
     if err:
         st.warning(f"AI 요약을 만들지 못해 규칙 기반 요약으로 보여 드립니다. ({err})")
+        _AI.pop(key, None)
         rule_issues(df)
         return
     st.markdown(red_neg(text))
@@ -107,7 +109,7 @@ def ai_issues(df, market_txt, watch_names):
     if c1.button("다시 만들기", key="brief_redo"):
         st.session_state["brief_refresh"] = True
         st.rerun()
-    c2.caption(f"{when} 한국시간에 만듦 · Claude({ai.MODEL})가 최근 24시간 헤드라인 제목과 시장 수치만 보고 쓴 요약입니다(기사 본문은 읽지 않음). "
+    c2.caption(f"{when} 한국시간에 만듦 · 대화창에서 고른 모델이 최근 24시간 헤드라인 제목과 시장 수치만 보고 쓴 요약입니다(기사 본문은 읽지 않음). "
                "30분마다 새로 만들고, 만들 때마다 API 사용료가 듭니다.")
 
 
