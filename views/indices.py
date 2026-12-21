@@ -75,9 +75,8 @@ def strip(hists):
 
 
 def chart(hists):
-    a, b = st.columns([3, 2])
-    pick = a.segmented_control("지수", [COMPARE] + [n for _, n in INDICES], default=COMPARE, key="idx_pick") or COMPARE
-    per = b.segmented_control("기간", [p for p, _ in PERIODS], default="1년", key="idx_period") or "1년"
+    pick = st.segmented_control("지수", [COMPARE] + [n for _, n in INDICES], default=COMPARE, key="idx_pick") or COMPARE
+    per = st.segmented_control("기간", [p for p, _ in PERIODS], default="1년", key="idx_period") or "1년"
     kw = dict(PERIODS)[per]
     series, chg = {}, []
     for sym, name in INDICES:

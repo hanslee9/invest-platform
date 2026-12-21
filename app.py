@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-21.idx1"
+APP_VERSION = "2026-12-21.idx2"
 
 
 def _reload_changed_modules():
@@ -55,7 +55,8 @@ div[data-testid="stMetricLabel"] p { font-size:0.85rem; }
 .cat-t { font-size:1.15rem; font-weight:700; color:#0d7680; line-height:1.3; min-height:2.6em; margin-top:10px; }
 .cat-s { font-size:0.85rem; color:#808495; }
 /* AI 대화창: 창 높이에 맞춰 대화 칸을 줄여 입력칸이 화면 아래 끝(Manage app 단추 자리)까지 내려가지 않게 */
-.st-key-ai_chat_box { height:clamp(200px, calc(100vh - 380px), 480px) !important; }
+.st-key-ai_chat_box, div:has(> .st-key-ai_chat_box) { height:clamp(200px, calc(100vh - 380px), 480px) !important;
+    flex-basis:clamp(200px, calc(100vh - 380px), 480px) !important; }
 /* 페이지 맨 아래에 여백: 끝까지 내리면 내용이 오른쪽 아래 단추에 가리지 않음 */
 div[data-testid="stMainBlockContainer"] { padding-bottom:5rem; }
 </style>
