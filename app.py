@@ -96,7 +96,7 @@ check_password()
 
 # (번호, 이름, 아이콘, 화면 함수 또는 준비 중 계획, 주소)
 CATEGORIES = [
-    ("1", "대표지수", "📉", indices.render, "indices"),
+    ("1", "대표지수", "📉", indices.page, "indices"),
     ("2", "시장 지도", "🗺️", market_map.render, "maps"),
     ("3", "뉴스·브리핑", "📰", briefing.render, "news"),
     ("4", "거시지표", "🌐", macro.render, "macro"),

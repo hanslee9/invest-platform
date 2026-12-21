@@ -105,7 +105,7 @@ def chart(hists):
                "미국과 한국은 쉬는 날이 달라 선이 끊겨 보일 수 있습니다.")
 
 
-def render():
+def page():
     hists = load()
     strip(hists)
     st.markdown("")
