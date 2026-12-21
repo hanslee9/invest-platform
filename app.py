@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-21.tabs1"
+APP_VERSION = "2026-12-21.tabs2"
 
 
 def _reload_changed_modules():
@@ -24,6 +24,20 @@ def _reload_changed_modules():
             if seen.get(name) != mt:          # 처음 보거나 파일이 바뀌었으면 다시 읽음
                 importlib.reload(mod)
             seen[name] = mt
+    # Streamlit이 바뀐 파일의 모듈을 sys.modules에서 지우기도 함. 그러면 패키지(views 등)에 남은 옛 모듈을
+    # 'from views import x'가 그대로 돌려주므로, 그런 것은 새로 읽어 패키지에 다시 붙임.
+    for prefix in ("config", "sources", "core", "views"):
+        pkg = sys.modules.get(prefix)
+        if pkg is None:
+            continue
+        for short, mod in list(vars(pkg).items()):
+            full = f"{prefix}.{short}"
+            if isinstance(mod, type(sys)) and getattr(mod, "__name__", "") == full and full not in sys.modules:
+                new = importlib.import_module(full)
+                setattr(pkg, short, new)
+                path = getattr(new, "__file__", None)
+                if path and os.path.exists(path):
+                    seen[full] = os.path.getmtime(path)
 
 
 _reload_changed_modules()
