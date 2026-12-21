@@ -42,14 +42,16 @@ def market_line():
             card(col, name, "-", None, "Yahoo 자료 없음")
             continue
         cur, prev = float(h["Close"].iloc[-1]), float(h["Close"].iloc[-2])
-        day = h.index[-1].strftime("%m-%d")
+        from datetime import datetime, timedelta, timezone
+        today = datetime.now(timezone(timedelta(hours=9))).date()
+        day = h.index[-1].strftime("%m-%d") + (" 장중·지연" if h.index[-1].date() >= today and sym in ("^KS11", "^KQ11", "KRW=X") else " 종가")
         if unit == "%":
             d = (cur - prev) * 100
-            card(col, name, f"{cur:.2f}%", f"{d:+.0f}bp", f"{day} · Yahoo", delta_num=d)
+            card(col, name, f"{cur:.2f}%", f"{d:+.0f}bp", f"{day.replace(' 종가', '')} · Yahoo", delta_num=d)
         else:
             d = (cur / prev - 1) * 100
             val = f"{cur:,.1f}원" if unit == "원" else f"{cur:,.2f}"
-            card(col, name, val, f"{d:+.2f}%", f"{day} 종가 · Yahoo", delta_num=d)
+            card(col, name, val, f"{d:+.2f}%", f"{day} · Yahoo", delta_num=d)
 
 
 def rule_issues(df, n=5):
@@ -126,7 +128,7 @@ def watch_news(watch):
 
 
 def summary_page():
-    st.markdown("**시장 한눈에** · 최근 거래일 종가 기준")
+    st.markdown("**시장 한눈에** · 최근 거래일 기준, 장중이면 Yahoo 지연 시세(15~20분)")
     market_line()
     mtxt = context.text()
     st.markdown("---")
