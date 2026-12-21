@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-APP_VERSION = "2026-12-21.map6"
+APP_VERSION = "2026-12-21.brief1"
 
 
 def _reload_changed_modules():
@@ -28,7 +28,8 @@ def _reload_changed_modules():
 
 _reload_changed_modules()
 
-from views import calendar, connections, earnings, holdings, macro, market_map, news, rates, valuation, watch
+from views import briefing, calendar, chat, connections, earnings, holdings, macro, market_map, news, rates, valuation, watch
+from core import context
 from views.placeholder import make
 
 st.set_page_config(page_title="투자 정보 플랫폼", page_icon="📊", layout="wide")
@@ -72,7 +73,7 @@ CATEGORIES = [
     ("4", "실적·컨센서스", "🧾", earnings.render),
     ("5", "밸류에이션", "⚖️", valuation.render),
     ("6", "기관 보유(13F·DART)", "🏦", holdings.render),
-    ("7", "헤드라인 뉴스", "📰", news.render),
+    ("7", "뉴스·브리핑", "📰", briefing.render),
     ("8", "관심종목", "⭐", watch.render),
     ("9", "미국 시장 지도", "🗺️", market_map.render_us),
     ("10", "한국 시장 지도", "🧭", market_map.render_kr),
@@ -96,6 +97,7 @@ for num, name, icon, body in CATEGORIES:
     fn = body if callable(body) else make(name, body)
 
     def _wrap(fn=fn, num=num, name=name, icon=icon):
+        context.reset(f"{num}. {name}")
         st.markdown(f"## {icon} {num}. {name}")
         fn()
 
@@ -103,4 +105,15 @@ for num, name, icon, body in CATEGORIES:
 pages["카테고리"] = cat_pages
 pages["설정"] = [st.Page(connections.render, title="자료 연결 점검", icon="⚙️", url_path="connections")]
 
-st.navigation(pages).run()
+pg = st.navigation(pages)
+context.reset(pg.title)
+show_chat = st.sidebar.toggle("AI 대화창 보이기", value=True, key="show_chat")
+if show_chat:
+    width = st.sidebar.select_slider("AI 대화창 폭", options=[20, 25, 30, 35, 40], value=25, key="chat_pct")
+    main, side = st.columns([100 - width, width], gap="medium")
+    with main:
+        pg.run()
+    with side:
+        chat.panel()
+else:
+    pg.run()

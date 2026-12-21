@@ -29,10 +29,11 @@
 | 4 | 실적·컨센서스 | `views/earnings.py` | 실적 발표일, 가이던스·컨센서스·실적 비교(매출·매출총이익·EPS), EPS 서프라이즈, 예상치 변화, 애널리스트 의견(3개월·1개월·1주·하루 전) | Yahoo(yfinance), 한투(국내 투자의견·추정실적), `config/guidance.py` |
 | 5 | 밸류에이션 | `views/valuation.py` | 시가총액/GDP·토빈 Q 장기 위치, 이익수익률 vs 금리, 관심 종목 PER·PBR·PEG·52주 위치 | FRED, Yahoo, 한투 |
 | 6 | 기관 보유 | `views/holdings.py` | 대표 기관 13F 분기 변화(보류), 관심 종목 기관 보유(Yahoo), 국내 외국인 보유·수급 | SEC EDGAR(차단), Yahoo, 한투 |
-| 7 | 헤드라인 뉴스 | `views/news.py` | 주제별 헤드라인 수, 출처별 최신 헤드라인, 관심 종목 뉴스(주의 낱말 표시) | 언론사 RSS, Google 뉴스 RSS, yfinance 뉴스, 한투 뉴스 제목 |
+| 7 | 뉴스·브리핑 | `views/briefing.py` (하위 메뉴), `views/news.py` (②) | ① 오늘의 종합 브리핑: 지수·환율·금리 한 줄, 핵심 이슈 3~5개(API 키 있으면 Claude 요약, 없으면 주제별 규칙 요약), 관심 종목 뉴스 ② 헤드라인 뉴스: 주제별 헤드라인 수, 출처별 최신 헤드라인, 관심 종목 뉴스 ③ 기관 리포트 바로가기: 증권사·공공기관·민간 연구소·포털/해외 4열 | 언론사 RSS, Google 뉴스 RSS, yfinance, 한투 뉴스 제목, Claude(선택), `config/briefing_links.py` |
 | 8 | 관심종목 | `views/watch.py` | 기간별 등락표, 등락 지도, 지수 대비 수익률, 종목 하나 자세히(4~7번 핵심 수치) | Yahoo 일별 가격, 한투(국내 현재가) |
 | 9 | 미국 시장 지도 | `views/market_map.py` (`render_us`) | Finviz Map 형식: GICS 섹터 → 세부업종 → 종목 상자, 크기=시가총액, 색=1일/52주 등락, 마우스 팝업(현재가·시가총액·PER·PBR·52주·애널리스트·배당), 섹터 요약, 많이 오른/내린 종목 | Yahoo 종목 검색(yfinance screen), 위키백과 S&P 500 구성 |
 | 10 | 한국 시장 지도 | `views/market_map.py` (`render_kr`) | 코스피·코스닥 섹터 → 종목 상자, 한글 이름, 팝업에 PER·PBR·52주(한투) | Yahoo 종목 검색·검색(한국어), 한투(관심 종목·상위 40개) |
+| 전체 | AI 대화창 | `views/chat.py`, `core/context.py` | 모든 탭 오른쪽. 탭을 옮겨도 대화 유지, 질문 때 현재 화면의 수치·표·헤드라인을 함께 넘김(카드·표·메모가 그려질 때 자동 수집), 필요하면 웹 검색 | Claude(`ANTHROPIC_API_KEY` 필요) |
 | 설정 | 자료 연결 점검 | `views/connections.py` | 키가 들어 있는지, 실제로 응답하는지 확인(키 값은 보이지 않음) | 전체 |
 
 관심 종목은 4번에서 바꾸면 같은 접속 안에서 5~8번이 그 목록을 이어받습니다. 기본값은 `config/watchlist.py`.
@@ -43,11 +44,12 @@
 
 ```
 app.py                     메뉴(8개 탭 + 설정), 홈 화면, 바뀐 모듈 다시 읽기(_reload_changed_modules)
-requirements.txt           streamlit, pandas, requests, altair, tzdata, yfinance, plotly, lxml
+requirements.txt           streamlit, pandas, requests, altair, tzdata, yfinance, plotly, lxml, anthropic
 .streamlit/config.toml     화면 설정
 
 core/                      모든 탭이 같이 쓰는 부분
   ui.py                    수치 카드, 선·막대 차트(마우스 팝업), 표(마이너스 빨강), 메모 상자, 색상
+  context.py               AI 대화창에 넘길 현재 화면 자료 모음
   http.py                  접속 (requests 실패 시 curl로 재시도)
   secrets.py               Secrets 읽기, 오류 문장에서 키 값 가리기(scrub)
 
@@ -58,6 +60,7 @@ sources/                   자료원별 접속 코드 (화면 코드는 없음)
   sec.py                   SEC EDGAR 13F
   news.py                  RSS 읽기(RSS 2.0·Atom), Yahoo 종목 뉴스, 한투 뉴스 제목
   sp500.py                 위키백과 S&P 500 구성 종목과 GICS 섹터·세부업종
+  ai.py                    Claude(Anthropic API) 호출: claude-opus-5-5, 자동 사고, 거절 시 다른 모델로 이어 받기, 웹 검색
 
 config/                    바꿀 일이 있는 목록·설정 (코드를 몰라도 여기만 고치면 됨)
   watchlist.py             관심 종목 기본값과 한글 이름
@@ -69,10 +72,13 @@ config/                    바꿀 일이 있는 목록·설정 (코드를 몰라
   news_feeds.py            7번 RSS 주소, 주제 낱말, 주의 낱말
   benchmarks.py            8번 비교 지수
   market_map.py            9·10번 섹터 한글 이름, 색 범위, 종목 수·시가총액 하한
+  briefing_links.py        7번 ③ 기관 리포트 주소 (2026-12-21 점검 결과 포함)
 
 views/                     탭 화면 (탭 하나 = 파일 하나, render() 함수)
   macro.py rates.py calendar.py earnings.py valuation.py holdings.py news.py watch.py
   market_map.py            9·10번 시장 지도 (render_us, render_kr)
+  briefing.py              7번 뉴스·브리핑 하위 메뉴
+  chat.py                  앱 전체 오른쪽 AI 대화창
   connections.py           자료 연결 점검
   placeholder.py           준비 중 탭 자리 (지금은 안 씀)
 
@@ -97,6 +103,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 | `KRX_API_KEY` | KRX Open API | 연결 점검만 (키 없음) | 영향 없음 |
 | `SEC_USER_AGENT` | SEC EDGAR 요청 머리글(이름·연락처) | 6번 13F | SEC가 거절 |
 | `APP_PASSWORD` | (앱 자체) | 접속 비밀번호 | 비밀번호 없이 열림 |
+| `ANTHROPIC_API_KEY` | Anthropic API (Claude) | 7번 종합 브리핑 요약, AI 대화창 (쓴 만큼 요금) | 브리핑은 규칙 기반 요약, 대화창은 안내만 |
 
 키가 필요 없는 자료원: Yahoo(yfinance), OECD, SEC EDGAR, 언론사·Google 뉴스 RSS, 위키백과.
 
@@ -120,6 +127,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 | Yahoo | 가끔 빈 자료를 오류 없이 줌 | 빈 결과는 10분만 저장하고 다시 시도 |
 | 뉴스 주제 분류 | 제목 낱말로만 나눔(본문 안 읽음). 관용구가 잘못 걸릴 수 있음 | `config/news_feeds.py`에서 낱말 조정 |
 | 미국 가격 | 실시간 아님(최근 거래일 종가) | - |
+| 기관 리포트 링크 | 하나금융연구소 사이트 접속 안 됨, 네이버 금융은 점검 도구로 확인 못 함 | 하나는 빼고 현대경제연구원으로 대체 |
 | 시장 지도 시세 | Yahoo 시세는 15~20분 늦을 수 있음 | 장이 닫히면 마지막 종가 |
 | 시장 지도 시가총액 | Yahoo는 주식 종류가 여럿이면 회사 전체 시가총액을 각 종류에 붙임 | 국내 우선주 제외, 미국 GOOGL·GOOG 같은 경우 하나만 표시 |
 | 한국 지도 PER·PBR·52주 | Yahoo가 국내 종목에는 묶음으로 주지 않음 | 관심 종목과 시가총액 상위 40개만 한투에서 받아 팝업에 표시(직전 결산 연도 PER) |
@@ -151,6 +159,7 @@ Secrets는 Streamlit Cloud → 앱 → Settings → Secrets에 넣습니다. **�
 - **가이던스:** 실적 발표 뒤 `config/guidance.py`에 회사 발표값 입력.
 - **뉴스 출처·주제:** `config/news_feeds.py`의 `FEEDS`(구분, 이름, 주소), `TOPICS`, `ALERT_WORDS` 수정. 안 되는 출처는 7번 진단 표에 이유가 나옴.
 - **비교 지수:** `config/benchmarks.py`.
+- **기관 리포트 링크:** `config/briefing_links.py` (주소가 바뀌면 여기만).
 - **시장 지도:** 색 범위(±3%, ±50%), 국내 종목 수·시가총액 하한은 `config/market_map.py`.
 - **대표 기관(13F):** `config/institutions.py`에 이름과 SEC CIK 추가.
 - **새 탭 추가:**

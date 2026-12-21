@@ -37,6 +37,15 @@ def style_neg(df: pd.DataFrame):
 
 def show_table(df: pd.DataFrame, **kw):
     st.dataframe(style_neg(df), hide_index=True, width="stretch", **kw)
+    _ctx("표", df.head(20).to_csv(index=False, float_format="%.2f")[:2500])
+
+
+def _ctx(kind, text):
+    try:
+        from core import context
+        context.add(kind, text)
+    except Exception:
+        pass
 
 
 def card(col, label, value, delta=None, caption=None, value_num=None, delta_num=None):
@@ -50,6 +59,7 @@ def card(col, label, value, delta=None, caption=None, value_num=None, delta_num=
     parts.append(f'<div class="kpi-c">{html.escape(caption or "자료 없음")}</div>')
     with col:
         st.markdown(f'<div class="kpi">{"".join(parts)}</div>', unsafe_allow_html=True)
+    _ctx("수치", f"{label}: {value}" + (f" ({delta})" if delta else "") + (f" · {caption}" if caption else ""))
 
 
 def fmt_value(v, unit):
@@ -125,6 +135,7 @@ def bar_chart(s: pd.Series, y_title: str, height=240):
 
 def memo_box(notes, rules_text):
     if notes:
+        _ctx("메모", " / ".join(t for _, t in notes)[:1500])
         for level, text in notes:
             icon = {"warn": "🔴", "watch": "🟠", "info": "🔵"}.get(level, "•")
             st.markdown(f"{icon} {red_neg(text)}")

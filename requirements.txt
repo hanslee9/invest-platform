@@ -6,3 +6,4 @@ tzdata
 yfinance
 plotly
 lxml
+anthropic>=2.23

@@ -11,6 +11,7 @@ import streamlit as st
 
 from config.news_feeds import ALERT_WORDS, FEEDS, TOPICS, gnews
 from config.watchlist import DEFAULT
+from core import context
 from core.secrets import scrub
 from core.ui import ACCENT, NEG, card, memo_box, red_neg, show_table
 from sources import news as N
@@ -253,6 +254,8 @@ def lines(df, n=25, press_col="언론사", mark_alert=False):
         link = f" [원문↗]({r['링크']})" if str(r["링크"]).startswith("http") else ""
         out.append(f"- `{when}` {flag}{red_neg(_esc(r['제목']))} · :gray[{_esc(r[press_col])}]{link}")
     st.markdown("\n".join(out))
+    context.add("헤드라인", " / ".join(f"{r['시각']:%m-%d %H:%M} {r['제목']}" if pd.notna(r["시각"]) else r["제목"]
+                                    for _, r in df.head(n).iterrows())[:3000])
 
 
 def headline_block(df, side, topic, query):
