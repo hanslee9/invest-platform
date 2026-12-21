@@ -43,8 +43,9 @@ def market_line():
             continue
         cur, prev = float(h["Close"].iloc[-1]), float(h["Close"].iloc[-2])
         from datetime import datetime, timedelta, timezone
-        today = datetime.now(timezone(timedelta(hours=9))).date()
-        day = h.index[-1].strftime("%m-%d") + (" 장중·지연" if h.index[-1].date() >= today and sym in ("^KS11", "^KQ11", "KRW=X") else " 종가")
+        now = datetime.now(timezone(timedelta(hours=9)))
+        live = h.index[-1].date() >= now.date() and sym in ("^KS11", "^KQ11", "KRW=X") and (now.hour, now.minute) < (15, 40)
+        day = h.index[-1].strftime("%m-%d") + (" 장중·지연" if live else " 종가")
         if unit == "%":
             d = (cur - prev) * 100
             card(col, name, f"{cur:.2f}%", f"{d:+.0f}bp", f"{day.replace(' 종가', '')} · Yahoo", delta_num=d)
