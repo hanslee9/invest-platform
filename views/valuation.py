@@ -49,7 +49,10 @@ def _info(sym):
     hit = _CACHE.get(("info", sym))
     if hit and time.time() - hit[0] < hit[2]:
         return hit[1]
-    v = quote_info(sym)
+    try:
+        v = quote_info(sym)
+    except Exception:                       # Yahoo가 실패해도 화면은 멈추지 않게: 빈 자료로 두고 10분 뒤 다시 시도
+        v = {}
     thin = v.get("trailingPE") is None and v.get("priceToBook") is None and v.get("marketCap") is None
     _CACHE[("info", sym)] = (time.time(), v, 600 if thin else _TTL)
     return v

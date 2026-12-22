@@ -16,7 +16,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 저장소 | `hanslee9/invest-platform` (비공개) |
+| 저장소 | `hanslee9/invest-platform` (**공개** — 2026-12-22 GitHub에서 확인. 전체 커밋 기록에 키 값은 없음) |
 | 배포 브랜치 | **`main`** (저장소의 유일한 브랜치. Streamlit Community Cloud가 이 브랜치에 올라온 커밋을 자동으로 다시 띄움) |
 | Main file | 2026-12-20 첫 배포 때 Streamlit Cloud에 `config/__init__.py`로 지정됨(지금 설정은 미확인) → 이 파일이 루트의 `app.py`를 실행. `app.py`로 다시 배포해도 됨 |
 | 파이썬 패키지 | `requirements.txt` (streamlit, pandas, requests, altair, tzdata, yfinance, plotly, lxml, anthropic) |
@@ -50,6 +50,8 @@
 
 ## 4. 남은 작업
 
+- [ ] **앱 비밀번호 먼저.** Secrets에 `APP_PASSWORD`를 넣으면 앱이 첫 화면에서 비밀번호를 묻습니다(코드는 이미 있음). 넣지 않은 채 `ANTHROPIC_API_KEY`를 넣으면 앱 주소를 아는 누구나 대화창으로 충전 금액을 쓸 수 있습니다.
+- [ ] **저장소 공개 여부 결정.** 지금 공개 상태입니다.
 - [ ] **`ANTHROPIC_API_KEY`를 넣을지 결정.** 넣으면 3번 종합 브리핑의 AI 요약과 대화창 답변을 배포 앱에서 확인해야 함. 넣기 전까지 브리핑은 규칙 기반 요약.
 - [ ] **SEC 13F(9번 ①) 보류 해결.** 개인 PC에서 `python scripts/fetch_13f.py --push`로 받아 `data/13f/`에 올리면 앱이 그 파일을 읽음(PC에 파이썬·git·저장소 복제본 필요).
 - [ ] **KRX 연결.** `KRX_API_KEY`를 받지 못해 코스피 자체 PER·PBR 등은 아직 없음.
